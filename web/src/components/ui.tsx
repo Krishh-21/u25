@@ -3,13 +3,15 @@ import type { ButtonHTMLAttributes, ReactNode, SubmitEvent } from 'react'
 import { useBlocker } from 'react-router-dom'
 import type { BlockerFunction } from 'react-router-dom'
 import { ChevronDown, LoaderCircle, X } from 'lucide-react'
+import { useT } from '../lib/language.tsx'
 import { useStore } from '../lib/store.tsx'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { look?: 'solid' | 'accent' | 'line' | 'quiet' | 'google', busy?: boolean }
 export function Button({ look = 'solid', busy = false, className = '', type = 'button', children, ...rest }: ButtonProps) {
+  const t = useT()
   return (
     <button type={type} className={`btn ${look} ${className}`} aria-busy={busy || undefined} {...rest} disabled={busy || rest.disabled}>
-      {busy && <LoaderCircle className="spin" aria-hidden />}{children}
+      {busy && <LoaderCircle className="spin" aria-hidden />}{typeof children === 'string' ? t(children) : children}
     </button>
   )
 }
@@ -26,13 +28,14 @@ type FieldProps = {
 }
 /** Label, control, hint and error, wired together. */
 export function Field({ label, hint, error, used = 0, max, className = '', children }: FieldProps) {
+  const t = useT()
   const id = useId()
   const near = max !== undefined && used > max * 0.8
   const describedby = [error && id + 'e', hint && id + 'h'].filter(Boolean).join(' ') || undefined
   return (
     <div className={`field ${className}`}>
       <div className="field-top">
-        <label htmlFor={id}>{label}</label>
+        <label htmlFor={id}>{t(label)}</label>
         {near && <span className="counter">{max - used} left</span>}
       </div>
       {children({ id, 'aria-describedby': describedby, 'aria-invalid': error ? true : undefined })}
@@ -107,11 +110,12 @@ export function Select({ label, value, onChange, options, any, error, className 
 export function Switch({ label, note, checked, onChange, disabled }: {
   label: string, note?: string, checked: boolean, onChange: (on: boolean) => void, disabled?: boolean
 }) {
+  const t = useT()
   return (
     <label className="switch">
       <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
       <span className="track" aria-hidden />
-      <span><b>{label}</b>{note && <small>{note}</small>}</span>
+      <span><b>{t(label)}</b>{note && <small>{note}</small>}</span>
     </label>
   )
 }
@@ -143,6 +147,7 @@ type ChoiceProps<T extends string> = {
   look?: 'cards' | 'pills' | 'type'
 }
 export function Choice<T extends string>({ legend, hideLegend, value, onChange, options, look = 'cards' }: ChoiceProps<T>) {
+  const t = useT()
   const name = useId()
   return (
     <fieldset className={`choice ${look}`}>
@@ -151,7 +156,7 @@ export function Choice<T extends string>({ legend, hideLegend, value, onChange, 
         {options.map(option => (
           <label key={option.value}>
             <input type="radio" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} />
-            <span>{option.label}</span>{option.note && <small>{option.note}</small>}
+            <span>{t(option.label)}</span>{option.note && <small>{option.note}</small>}
           </label>
         ))}
       </div>
@@ -208,11 +213,16 @@ export function Chips({ legend, value, onChange, suggestions, max, noun, error }
   )
 }
 
-export function Dialog({ title, onClose, children, className = '', onKeyDown, locked = false }: {
+export function Dialog({ title, onClose, children, className = '', onKeyDown, locked = false, unsaved = false }: {
   title: string, onClose: () => void, children: ReactNode, className?: string, onKeyDown?: (key: string) => void
   /** Holds something that can’t be shown again, so only a button inside may close it. */
   locked?: boolean
+  /** Holds typed text, so closing it asks first. Sending closes it without asking. */
+  unsaved?: boolean
 }) {
+  const [asked, setAsked] = useState(0)
+  // Each time gets a new question, so one the browser has closed can’t be left behind.
+  const close = () => { if (unsaved) setAsked(n => n + 1); else onClose() }
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useLayoutEffect(() => {
@@ -228,22 +238,32 @@ export function Dialog({ title, onClose, children, className = '', onKeyDown, lo
   return (
     <dialog
       ref={ref} className={`dialog ${className}`} aria-labelledby={id}
-      onCancel={e => { if (e.target === e.currentTarget) { e.preventDefault(); if (!locked) onClose() } }}
+      onCancel={e => { if (e.target === e.currentTarget) { e.preventDefault(); if (!locked) close() } }}
       onClose={e => {
         const dialog = e.currentTarget
         if (e.target !== dialog || dialog.open) return
         // Browsers let a second Escape close any dialog, whatever the page says.
-        if (!locked) onClose()
-        else if (dialog.isConnected) dialog.showModal()
+        if ((locked || unsaved) && dialog.isConnected) dialog.showModal()
+        if (!locked) close()
       }}
-      onPointerDown={e => { if (e.target === e.currentTarget && !locked) onClose() }}
+      onPointerDown={e => { if (e.target === e.currentTarget && !locked) close() }}
       onKeyDown={e => onKeyDown?.(e.key)}
     >
       <div className="dialog-in">
         <h2 id={id} tabIndex={-1}>{title}</h2>
         {children}
-        {!locked && <button type="button" className="icon-btn dialog-x" aria-label="Close" onClick={onClose}><X aria-hidden /></button>}
+        {!locked && <button type="button" className="icon-btn dialog-x" aria-label="Close" onClick={close}><X aria-hidden /></button>}
       </div>
+      <UnsavedGuard when={unsaved} title="Leave without sending?" stay="Keep writing" />
+      {unsaved && asked > 0 && (
+        <Dialog key={asked} title="Discard what you wrote?" onClose={() => setAsked(0)}>
+          <p>It hasn’t been sent, and we can’t bring it back.</p>
+          <div className="row">
+            <Button onClick={() => setAsked(0)}>Keep writing</Button>
+            <Button look="line" onClick={onClose}>Discard</Button>
+          </div>
+        </Dialog>
+      )}
     </dialog>
   )
 }
@@ -346,31 +366,46 @@ export function useClickFocus() {
   }, [])
 }
 
-/**
- * Asks before leaving a page with something that would be lost.
- * Keep it mounted for the life of the page and change `when`. The router takes a moment to register a new guard,
- * and a ref set during commit arms this one before the first click can land.
- */
-export function UnsavedGuard({ when, title = 'Leave without saving?', body = 'Your latest edits will be lost.', stay = 'Keep editing' }: {
-  when: boolean, title?: string, body?: string, stay?: string
-}) {
-  const armed = useRef(when)
-  useLayoutEffect(() => { armed.current = when }, [when])
-  const blocker = useBlocker(useCallback<BlockerFunction>(
-    ({ currentLocation, nextLocation }) => armed.current && currentLocation.pathname !== nextLocation.pathname, [],
-  ))
+type Warning = { title: string, body: string, stay: string }
+/** Everything on screen that would be lost. The router allows one blocker, and a project page can hold several drafts. */
+const held = new Map<string, Warning>()
+export const holdsText = () => held.size > 0
+export const differs = (now: unknown, start: unknown) => JSON.stringify(now) !== JSON.stringify(start)
+/** Navigation state for leaving because the work was sent. */
+export const sent = { state: { sent: true } }
+
+/** Asks before leaving a page with something that would be lost. Set during commit, so it holds before the next click can land. */
+export function UnsavedGuard({ when, title = 'Leave without saving?', body = 'What you wrote will be lost.', stay = 'Keep editing' }: { when: boolean } & Partial<Warning>) {
+  const id = useId()
+  useLayoutEffect(() => {
+    if (!when) return
+    held.set(id, { title, body, stay })
+    return () => { held.delete(id) }
+  }, [when, id, title, body, stay])
   useEffect(() => {
     if (!when) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [when])
-  if (blocker.state !== 'blocked') return null
+  return null
+}
+
+/** The one question for every guard. Belongs in the layout, so it’s registered long before anyone types. */
+export function LeaveGuard() {
+  const [words, setWords] = useState<Warning>()
+  const blocker = useBlocker(useCallback<BlockerFunction>(({ currentLocation, nextLocation }) => {
+    const latest = [...held.values()].at(-1)
+    if (!latest || currentLocation.pathname === nextLocation.pathname || (nextLocation.state as { sent?: boolean } | null)?.sent) return false
+    setWords(latest)
+    return true
+  }, []))
+  if (blocker.state !== 'blocked' || !words) return null
   return (
-    <Dialog title={title} onClose={blocker.reset}>
-      <p>{body}</p>
+    <Dialog title={words.title} onClose={blocker.reset}>
+      <p>{words.body}</p>
       <div className="row">
-        <Button onClick={blocker.reset}>{stay}</Button>
+        <Button onClick={blocker.reset}>{words.stay}</Button>
         <Button look="line" onClick={blocker.proceed}>Leave</Button>
       </div>
     </Dialog>

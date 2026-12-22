@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../../shared/api.ts'
+import { Applicants, Fits } from '../components/applicants.tsx'
 import type { Brief } from '../../../shared/contracts.ts'
 import { useTitle } from '../components/layout.tsx'
-import { Face, nameOf, Pic, SaveButton } from '../components/people.tsx'
+import { Pic, SaveButton } from '../components/people.tsx'
 import { DealSheet, Disclosure } from '../components/terms.tsx'
-import { Button, Choice, Dialog, Empty } from '../components/ui.tsx'
-import { perspective, statusLine } from '../lib/collab.ts'
-import { ago, day, indiaToday, modeNames, reward, withNext } from '../lib/format.ts'
+import { Button, Dialog, Empty } from '../components/ui.tsx'
+import { day, indiaToday, reward, withNext } from '../lib/format.ts'
 import { useData, useStore } from '../lib/store.tsx'
 import { CopyLink } from './Profile.tsx'
 
@@ -17,47 +17,6 @@ export function BriefMissing() {
       <p>It may have been removed. Other people are looking too.</p>
       <Link to="/briefs" className="btn solid">See open briefs</Link>
     </Empty>
-  )
-}
-
-function Applicants({ b }: { b: Brief }) {
-  const { me, collabs, saved, profiles } = useData()
-  const [show, setShow] = useState<'all' | 'short'>('all')
-  const all = collabs.filter(c => c.briefId === b.id)
-  const short = all.filter(c => saved.includes(c.id))
-  const list = show === 'short' ? short : all
-  if (!all.length) return <p className="note">No applications yet. Share the link to bring people in.</p>
-  return (
-    <>
-      <Choice
-        legend="Show applicants" hideLegend look="pills" value={show} onChange={setShow}
-        options={[{ value: 'all', label: `All (${all.length})` }, { value: 'short', label: `Shortlisted (${short.length})` }]}
-      />
-      {list.length
-        ? (
-          <ul className="applicants" aria-label="Applicants">
-            {list.map(c => {
-              const view = perspective(c, me?.id ?? '')
-              const p = profiles.find(x => x.id === view.otherId)
-              const name = p?.name ?? 'A creator'
-              const note = c.history.find(h => h.action === 'propose')?.text
-              return (
-                <li key={c.id}>
-                  <Face p={p} />
-                  <div>
-                    <h3>{p?.published ? <Link to={`/p/${p.handle}`}>{name}</Link> : name}</h3>
-                    {note && <p className="clamp">{note}</p>}
-                    <p className="meta">{reward(c.terms)}, {statusLine(c, view, nameOf(p)).toLowerCase()}, {ago(c.updatedAt)}</p>
-                  </div>
-                  <SaveButton id={c.id} name={name} shortlist />
-                  <Link to={`/inbox/${c.id}`} className="btn line small" aria-label={`Review ${name}`}>Review</Link>
-                </li>
-              )
-            })}
-          </ul>
-        )
-        : <p className="note">No one shortlisted yet. Use the bookmark next to a name. Only you can see it.</p>}
-    </>
   )
 }
 
@@ -115,18 +74,19 @@ export function BriefPage() {
         <div className="brief-body">
           <p className="bio">{b.description}</p>
           <dl className="facts">
+            <div><dt>Offer</dt><dd>{reward(b.terms)}</dd></div>
             <div><dt>Where</dt><dd>{[b.location, b.remote && 'Remote'].filter(Boolean).join(' / ')}</dd></div>
             {b.languages.length > 0 && <div><dt>Languages</dt><dd>{b.languages.join(', ')}</dd></div>}
-            <div><dt>Offer</dt><dd>{modeNames[b.terms.mode]}</dd></div>
             <div><dt>Apply by</dt><dd>{day(b.deadline)}</dd></div>
           </dl>
           {mine && <section aria-labelledby="applicants-title"><h2 id="applicants-title">Applicants</h2><Applicants b={b} /></section>}
+          {mine && b.open && <Fits b={b} />}
         </div>
         <aside>
           <DealSheet terms={b.terms} maker="The creator" payer={owner?.name ?? 'The owner'} label="Offered terms" />
           {commercial && <Disclosure />}
           {owner?.demo && <p className="fine">Fictional sample brief</p>}
-          <div className="row">
+          <div className={mine || me?.role === 'brand' ? 'row' : 'row act'}>
             <Decide b={b} />
             {!mine && <SaveButton id={b.id} name={b.title} />}
             <CopyLink path={`/briefs/${b.id}`} />

@@ -12,7 +12,7 @@ test('browse, filter by language, open a portfolio via keyboard, and request a c
     .first()
     .click()
   await expect(page).toHaveURL(/\/p\/tara$/)
-  // A link to the same piece is present on the landing wall until the profile is committed.
+  // A link to the same piece is present in the landing crate until the profile is committed.
   await expect(page.getByRole('heading', { level: 1, name: 'Tara Mehta' })).toBeVisible()
   const firstWork = page
     .getByRole('region', { name: 'Work', exact: true })

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot, SocialBadge, SocialConnection, SocialDm, SocialOptions, SocialReview } from '../../../shared/contracts.ts'
 import type * as Checkout from '../lib/checkout.ts'
 import { leaveFor } from '../lib/checkout.ts'
-import { cafe, fail, mira, open, released, server, site, snapshot, tara } from './kit.test.util.tsx'
+import { cafe, collab, fail, mira, open, released, server, site, snapshot, tara } from './kit.test.util.tsx'
 
 vi.mock('../lib/checkout.ts', async real => ({ ...await real<typeof Checkout>(), leaveFor: vi.fn() }))
 
@@ -418,10 +418,10 @@ describe('looking after a connection', () => {
     expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull()
   })
   it('is one tap away in the workspace until something is connected', async () => {
-    const none = open('/workspace', { me: cafe, social: practice })
+    const none = open('/workspace', { me: cafe, social: practice, collabs: [collab('c1')] })
     expect(await screen.findByRole('link', { name: 'Connect an account' })).toHaveAttribute('href', '/connect')
     none.unmount()
-    open('/workspace', { me: cafe, social: practice, connections: [linked()] })
+    open('/workspace', { me: cafe, social: practice, connections: [linked()], collabs: [collab('c1')] })
     expect(await screen.findByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/connect')
     expect(screen.queryByRole('link', { name: 'Connect an account' })).toBeNull()
   })

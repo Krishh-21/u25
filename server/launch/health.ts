@@ -5,6 +5,8 @@ import { schemaVersion } from '../db/store.ts'
 import type { Store } from '../db/store.ts'
 import { expireMail, flushMail, mailStats } from '../people/mail.ts'
 import type { Mailer } from '../people/mail.ts'
+import { sendAlert } from '../people/alerts.ts'
+import type { LaunchSite } from '../../shared/contracts.ts'
 
 export type TrackRequest = (handler: (req: Request, res: Response) => Promise<unknown>) => RequestHandler
 
@@ -77,7 +79,7 @@ export function probes(app: Express, store: Store, path: string, origin?: string
 }
 
 /** Start only after the server has bound successfully. Do not leak addresses or server replies. */
-export function mailWorker(store: Store, mailer?: Mailer) {
+export function mailWorker(store: Store, mailer?: Mailer, site?: LaunchSite, origin?: string) {
   let running: Promise<void> | undefined
   let lastCleanup = 0
   let reported = 0
@@ -93,6 +95,7 @@ export function mailWorker(store: Store, mailer?: Mailer) {
         lastCleanup = Date.now()
       }
       await flushMail(store, mailer, 1)
+      if (site) await sendAlert(store, mailer, site, origin)
     })()
       .catch(() => console.error('Mail worker unavailable.'))
       .finally(() => {

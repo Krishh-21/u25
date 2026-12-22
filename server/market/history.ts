@@ -1,7 +1,7 @@
 import type { Collab, HistoryItem, Review, Stage, Terms } from '../../shared/contracts.ts'
 import type { Store } from '../db/store.ts'
 import { check, conflict, missing } from '../errors.ts'
-import { packTerms, unpackTerms } from '../terms.ts'
+import { indiaToday, packTerms, unpackTerms } from '../terms.ts'
 
 export type RecordState = Omit<Collab, 'history' | 'unread' | 'blocked'>
 type Persisted = ReturnType<typeof packTerms>
@@ -136,6 +136,21 @@ export function markRead(store: Store, owner: string, collab: string, version: n
   )
 }
 
+/** Reviews open together, or two weeks after the first one. Calendar days keep cached reads honest. */
+export const reviewDays = 14
+export const reviewIsOpen = (at: string, both: boolean) =>
+  both || indiaToday() >= indiaToday(Date.parse(at) + reviewDays * 86_400_000)
+
+/** The reader learns that a review is waiting, never what it says. */
+function sealTheirs(history: HistoryItem[], me: string): HistoryItem[] {
+  const both = history.filter((h) => h.action === 'review').length > 1
+  return history.map((h) =>
+    h.action !== 'review' || h.actorId === me || reviewIsOpen(h.at, both)
+      ? h
+      : { action: h.action, actorId: h.actorId, at: h.at, sealed: true },
+  )
+}
+
 function toEvent(row: EventRow): HistoryItem {
   const { terms, ...data } = JSON.parse(row.payload) as StoredEvent
   const detail: { terms?: Terms } = terms ? { terms: unpackTerms(terms) } : {}
@@ -163,7 +178,7 @@ export function inbox(store: Store, me: string, hidden: Set<string>): Collab[] {
     const base = decode(row)
     return {
       ...base,
-      history: (byId.get(row.id) ?? []).map(toEvent),
+      history: sealTheirs((byId.get(row.id) ?? []).map(toEvent), me),
       unread: row.version > (row.seen ?? 0),
       ...(row.closed ? { closedByOperator: true } : {}),
       blocked: hidden.has(other(base, me)),
@@ -175,7 +190,9 @@ export function reviews(store: Store): Review[] {
   const rows = store.all<EventRow & { target: string }>(`SELECT e.*,
     CASE WHEN c.sender=e.actor THEN c.recipient ELSE c.sender END AS target
     FROM events e JOIN collabs c ON e.collab=c.id WHERE e.action='review' ORDER BY e.at DESC`)
-  return rows.map((row) => {
+  const written = Map.groupBy(rows, (row) => row.collab)
+  const open = rows.filter((row) => reviewIsOpen(row.at, written.get(row.collab)!.length > 1))
+  return open.map((row) => {
     const { text, stars } = toEvent(row)
     return {
       id: row.collab + '-' + row.actor,

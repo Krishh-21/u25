@@ -1,8 +1,9 @@
 import { Component, lazy } from 'react'
 import type { ReactNode } from 'react'
-import { MotionConfig } from 'motion/react'
+import { LazyMotion, MotionConfig } from 'motion/react'
 import { Navigate, Route, Routes, ScrollRestoration } from 'react-router-dom'
 import { Layout, MembersOnly } from './components/layout.tsx'
+import { LanguageProvider } from './lib/language.tsx'
 import { StoreProvider } from './lib/store.tsx'
 import { Landing } from './pages/Landing.tsx'
 import { Briefs, Directory } from './pages/Discover.tsx'
@@ -24,12 +25,16 @@ const Wallet = lazy(() => import('./pages/Wallet.tsx'))
 const Notifications = lazy(() => import('./pages/Notifications.tsx'))
 const YourCalls = lazy(() => import('./pages/Calls.tsx').then(m => ({ default: m.YourCalls })))
 const Applied = lazy(() => import('./pages/Calls.tsx').then(m => ({ default: m.Applied })))
+const Campaigns = lazy(() => import('./pages/Campaigns.tsx').then(m => ({ default: m.Campaigns })))
+const CampaignPage = lazy(() => import('./pages/Campaigns.tsx').then(m => ({ default: m.CampaignPage })))
 const Saved = lazy(() => import('./pages/Saved.tsx'))
 const Settings = lazy(() => import('./pages/Settings.tsx'))
 const Connect = lazy(() => import('./pages/Connect.tsx'))
 const Support = lazy(() => import('./pages/Support.tsx'))
 const Terms = lazy(() => import('./pages/Legal.tsx').then(m => ({ default: m.Terms })))
 const Privacy = lazy(() => import('./pages/Legal.tsx').then(m => ({ default: m.Privacy })))
+
+const animate = () => import('./lib/animate.ts').then(m => m.default)
 
 export class Boundary extends Component<{ children: ReactNode }, { broken: boolean }> {
   state = { broken: false }
@@ -52,8 +57,8 @@ export class Boundary extends Component<{ children: ReactNode }, { broken: boole
 export function App() {
   return (
     <Boundary>
-      <MotionConfig reducedMotion="user">
-        <StoreProvider>
+      <LazyMotion features={animate} strict><MotionConfig reducedMotion="user">
+        <LanguageProvider><StoreProvider>
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<Landing />} />
@@ -86,6 +91,8 @@ export function App() {
                 <Route path="briefs/new" element={<NewBrief />} />
                 <Route path="briefs/yours" element={<YourCalls />} />
                 <Route path="briefs/applied" element={<Applied />} />
+                <Route path="campaigns" element={<Campaigns />} />
+                <Route path="campaigns/:id" element={<CampaignPage />} />
                 <Route path="bookings" element={<Bookings />} />
                 <Route path="wallet" element={<Wallet />} />
                 <Route path="notifications" element={<Notifications />} />
@@ -100,8 +107,8 @@ export function App() {
             </Route>
           </Routes>
           <ScrollRestoration />
-        </StoreProvider>
-      </MotionConfig>
+        </StoreProvider></LanguageProvider>
+      </MotionConfig></LazyMotion>
     </Boundary>
   )
 }

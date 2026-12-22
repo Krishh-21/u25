@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { currencies } from '../../../shared/contracts.ts'
 import type { Mode, Terms } from '../../../shared/contracts.ts'
 import { count, day, hasCash, hasPerk, indiaToday, modeNames, modeNotes, money } from '../lib/format.ts'
+import { useT } from '../lib/language.tsx'
 import { useSite } from '../lib/store.tsx'
 import { limits } from '../lib/terms.ts'
 import type { Problems } from '../lib/terms.ts'
@@ -111,44 +112,45 @@ export function TermsForm({ value, onChange, problems, modes, maker, payer }: {
 export function DealSheet({ terms: t, before, maker, payer, label }: {
   terms: Terms, before?: Terms, maker: string, payer: string, label: string
 }) {
+  const tr = useT()
   const row = (name: string, now: string, was: string | undefined) => {
     if (!now && !was) return null
     const moved = before && was !== now
     return (
       <div className={moved ? 'moved' : undefined}>
-        <dt>{name}</dt>
-        <dd>{moved && was && <del>{was}</del>}{now ? <span>{now}</span> : <span>Removed</span>}</dd>
+        <dt>{tr(name)}</dt>
+        <dd>{moved && was && <del>{was}</del>}<span>{now || tr('Removed')}</span></dd>
       </div>
     )
   }
   const line = (read: (terms: Terms) => string) => [read(t), before && read(before)] as const
-  const makerGets = maker === 'You' ? 'You get' : `${maker} gets`
-  const makerDoes = maker === 'You' ? 'You make' : `${maker} makes`
+  const makerGets = maker === 'You' ? 'You get' : tr('{name} gets', { name: maker })
+  const makerDoes = maker === 'You' ? 'You make' : tr('{name} makes', { name: maker })
   let body: ReactNode = (
     <>
       {row(makerDoes, ...line(x => x.work))}
       {row('Usage', ...line(x => x.rights))}
       {row('Credit', ...line(x => x.credit))}
-      {row('Public post', ...line(x => x.mode === 'gift' ? '' : x.posting ? 'Required' : 'Not required'))}
+      {row('Public post', ...line(x => x.mode === 'gift' ? '' : tr(x.posting ? 'Required' : 'Not required')))}
       {row('Revisions', ...line(x => x.mode === 'gift' ? '' : count(x.revisions, 'round')))}
     </>
   )
-  if (t.mode === 'gift' && !before?.work) body = row('In return', 'Nothing owed in return', undefined)
+  if (t.mode === 'gift' && !before?.work) body = row('In return', tr('Nothing owed in return'), undefined)
   return (
     <section className="sheet" aria-label={label}>
       <dl>
         <div className={before && (before.fee !== t.fee || before.currency !== t.currency || before.mode !== t.mode) ? 'headline moved' : 'headline'}>
-          <dt>{makerGets}</dt>
+          <dt>{tr(makerGets)}</dt>
           <dd>
             {before && hasCash(before.mode) && (before.fee !== t.fee || before.currency !== t.currency) && <del>{money(before.fee, before.currency)}</del>}
-            <strong>{hasCash(t.mode) && t.fee > 0 ? money(t.fee, t.currency) : t.mode === 'unpaid' ? 'Credit, no pay' : modeNames[t.mode]}</strong>
+            <strong>{hasCash(t.mode) && t.fee > 0 ? money(t.fee, t.currency) : tr(t.mode === 'unpaid' ? 'Credit, no pay' : modeNames[t.mode])}</strong>
           </dd>
         </div>
         {row(t.mode === 'gift' ? 'The gift' : 'Perk', ...line(x => x.perk))}
         {row('Paid', ...line(x => x.payment))}
         {body}
         {row(t.mode === 'gift' ? 'Arrives by' : 'Due', ...line(x => x.due ? day(x.due) : ''))}
-        {(hasCash(t.mode) || hasPerk(t.mode)) && row('Provided by', payer === 'You' ? 'You' : payer, before && (payer === 'You' ? 'You' : payer))}
+        {(hasCash(t.mode) || hasPerk(t.mode)) && row('Provided by', payer === 'You' ? tr('You') : payer, before && (payer === 'You' ? tr('You') : payer))}
       </dl>
     </section>
   )

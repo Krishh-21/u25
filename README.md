@@ -63,10 +63,11 @@ Open [the empty app](http://127.0.0.1:4175/). The default member database is sep
 | Brand workspace | Business profile and website, creator shortlists, public campaigns, direct invitations, applicant review, shortlisting and closing intake. |
 | Offers | Cash, barter, cash plus a perk, unpaid collaboration, or a gift. Agree on direction, timing, usage, required posts, credits and revisions. Each counter preserves earlier terms. |
 | Delivery | Private project timeline, messages after acceptance, link delivery, revision requests, approval, mutual cancellation, receipt confirmations, printable records, calendar downloads and reviews tied to completed projects. |
+| Working together | Reasons a creator fits a brief, applicant comparison and shared answers, private campaigns with a planning budget, draft notes on a photo or a video time, post figures, reviews opened together, good-habit signals and repeat offers. |
 | Accounts | Separate creator and brand entry, persistent sessions, password change, optional one-use recovery codes, a private JSON export, visibility controls, blocking and reporting. |
 | Operations | Operator-only case handling, report review, reversible restrictions, aggregate counts, backup and restore checks, upload cleanup and provider reconciliation. |
 
-The interface is in English. INR is the default. USD, GBP, EUR, AED, CAD, AUD and SGD are available. Cash filters compare a single currency. Calendar dates are inclusive in India. Fees are stored as integer minor units. A payment or perk confirmation records a participant’s acknowledgement. A configured site can separately show hosted payment, transfer, settlement and refund status. Non-INR fees use external arrangements. A profile check confirms a public name and link. It makes no guarantee about legal identity, work ownership or performance.
+The interface is in English, with Hindi for the menu, offers and project steps. INR is the default. USD, GBP, EUR, AED, CAD, AUD and SGD are available. Cash filters compare a single currency. Calendar dates are inclusive in India. Fees are stored as integer minor units. A payment or perk confirmation records a participant’s acknowledgement. A configured site can separately show hosted payment, transfer, settlement and refund status. Non-INR fees use external arrangements. A profile check confirms a public name and link. It makes no guarantee about legal identity, work ownership or performance.
 
 ## Project map
 

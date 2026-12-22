@@ -33,6 +33,12 @@ export function person(id: string, over: Partial<Profile> = {}): Profile {
   }
 }
 
+/** A creator with one craft and their own photos, named "<id> 1", "<id> 2" and so on. */
+export const maker = (id: string, craft: string, pieces = 1) => person(id, {
+  categories: craft ? [craft] : [],
+  portfolio: Array.from({ length: pieces }, (_, i) => ({ title: `${id} ${i + 1}`, image: `/media/${id}${i}.webp`, url: '', role: 'Direction' })),
+})
+
 export const tara = person('tara')
 export const mira = person('mira', { city: 'Goa', categories: ['Beauty'], languages: ['Konkani'], remote: true, startingFee: 0 })
 export const kabir = person('kabir', { city: 'Pune', categories: ['Film'], accepts: ['paid'], available: false })

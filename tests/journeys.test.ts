@@ -167,6 +167,7 @@ describe('Private collaboration agreements', () => {
     const rating = { action: 'review', text: 'Great communication', stars: 5 } as const
     const rated = await brand.decide(paid, rating)
     await rejected(brand.event(rated, rating))
+    expect((await session().state()).reviews).toEqual([])
     await maker.decide(rated, { action: 'review', text: 'Very clear brief', stars: 4 })
     const visitor = await session().state()
     expect(visitor.reviews).toHaveLength(2)

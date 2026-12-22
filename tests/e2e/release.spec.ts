@@ -112,8 +112,10 @@ test('a signed-in recovery requires logout and a second window signing in clears
 test('a new policy preserves privacy controls until the member accepts', async ({ site, page }) => {
   const guard = await isolate(page.context(), site)
   await enrol(page, site, 'brand')
+  // Leave first, so nothing the page is still loading meets the stopped server.
+  await page.goto('about:blank')
   await site.restart('updated-release')
-  await page.reload()
+  await page.goto('/workspace')
   const dialog = page.getByRole('dialog', { name: 'Our terms have changed' })
   await expect(dialog).toBeVisible()
   await button(page, 'Hide profile').click()

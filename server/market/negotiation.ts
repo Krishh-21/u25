@@ -6,7 +6,7 @@ import { check, conflict, missing, Problem } from '../errors.ts'
 import { indiaToday, termsSchema } from '../terms.ts'
 import { oid, person, webLink } from '../people/profiles.ts'
 import { getBrief, title } from './briefs.ts'
-import { addRecord, getRecord, other, recordChange, stale } from './history.ts'
+import { addRecord, getRecord, other, recordChange, reviewIsOpen, stale } from './history.ts'
 import type { RecordState } from './history.ts'
 import { isBlocked } from './safety.ts'
 import { assertReceiptAllowed } from '../payments/access.ts'
@@ -186,6 +186,12 @@ function transition(store: Store, state: RecordState, actor: string, input: Deci
     if (store.one("SELECT 1 FROM events WHERE collab=? AND actor=? AND action='review'", state.id, actor)) {
       conflict('You already reviewed this collaboration.')
     }
+    // Nobody answers a review they have already read.
+    const theirs = store.one<{ at: string }>(
+      "SELECT at FROM events WHERE collab=? AND action='review'",
+      state.id,
+    )
+    if (theirs && reviewIsOpen(theirs.at, false)) conflict('Reviews for this project have closed.')
     return {}
   }
   return deliver(state, actor, input)

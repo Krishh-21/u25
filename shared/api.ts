@@ -2,15 +2,19 @@ import type {
   AccountExport,
   ApiResult,
   BriefDraft,
+  CampaignInput,
   Decision,
+  DraftInput,
   EmailRequest,
   Login,
+  NoteInput,
   NoticePrefs,
   ProfileFields,
   Proposal,
   Recovery,
   RecoveryResult,
   Register,
+  ResultInput,
   Snapshot,
   SocialDm,
   SocialPending,
@@ -178,6 +182,19 @@ export const api = {
   /** Pass the time of the newest notice on screen, so one that arrives meanwhile stays unread. */
   readNotices: (through: string) => send('me/notices/read', 'POST', { through }),
   noticePrefs: (prefs: NoticePrefs) => send('me/notices', 'PUT', prefs),
+  shareDraft: (collabId: string, input: DraftInput) =>
+    send('collabs/' + id(collabId) + '/drafts', 'POST', input),
+  addNote: (draftId: string, input: NoteInput) => send('drafts/' + id(draftId) + '/notes', 'POST', input),
+  settleNote: (noteId: string, done: boolean) => send('notes/' + id(noteId), 'PUT', { done }),
+  addResult: (collabId: string, input: ResultInput) =>
+    send('collabs/' + id(collabId) + '/results', 'POST', input),
+  removeResult: (resultId: string) => send('results/' + id(resultId), 'DELETE'),
+  /** Reads the figures from the maker's own connected YouTube channel. */
+  checkResult: (resultId: string) => send('results/' + id(resultId) + '/check', 'POST'),
+  createCampaign: (input: CampaignInput) => send('campaigns', 'POST', input),
+  updateCampaign: (campaignId: string, input: CampaignInput) =>
+    send('campaigns/' + id(campaignId), 'PUT', input),
+  deleteCampaign: (campaignId: string) => send('campaigns/' + id(campaignId), 'DELETE'),
   read: (collabId: string, version: number) => send('collabs/' + id(collabId) + '/read', 'PUT', { version }),
   block: (profileId: string, blocked: boolean) => send('blocks/' + id(profileId), blocked ? 'PUT' : 'DELETE'),
   report: (profileId: string, reason: string, collabId?: string) =>

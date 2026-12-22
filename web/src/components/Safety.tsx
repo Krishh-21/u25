@@ -4,7 +4,7 @@ import { api } from '../../../shared/api.ts'
 import type { Profile } from '../../../shared/contracts.ts'
 import { useData, useSite, useStore } from '../lib/store.tsx'
 import { CopyText } from './account.tsx'
-import { Button, Dialog, Form, Menu, Text } from './ui.tsx'
+import { Button, Dialog, Form, Menu, Text, UnsavedGuard } from './ui.tsx'
 
 /** Shown once. The reference isn’t kept anywhere on this device. */
 function ReportSent({ reference, name, onClose }: { reference: string, name: string, onClose: () => void }) {
@@ -44,6 +44,7 @@ export function Safety({ p, collabId, inline }: { p: Profile, collabId?: string,
   }
   return (
     <>
+      <UnsavedGuard when={!!reason.trim()} title="Leave without sending?" body="Your report hasn’t been sent." stay="Keep writing" />
       {inline ? <Button look="line" onClick={() => setOpen('report')}>Report this project</Button> : (
         <Menu label="More options" className="icon-btn" trigger={<MoreHorizontal aria-hidden />}>
           <button type="button" onClick={() => setOpen('report')}>Report</button>

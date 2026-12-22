@@ -50,6 +50,33 @@ function projectNotices(c: Collab, me: string, seen: number): Draft[] {
     }))
 }
 
+/** One notice per draft, one for its latest feedback, and one for the newest results. */
+function toolNotices(c: Collab, me: string): Draft[] {
+  const them = c.senderId === me ? c.recipientId : c.senderId
+  const about = { collabId: c.id, actorId: them }
+  const latest = c.results
+    ?.map((r) => r.savedAt)
+    .sort()
+    .at(-1)
+  return [
+    ...(c.drafts ?? []).flatMap((draft): Draft[] => {
+      const notes = draft.notes.filter((n) => n.authorId === them)
+      const last = notes.at(-1)
+      return [
+        ...(draft.authorId === them
+          ? [{ ...about, id: draft.id, kind: 'draft' as const, at: draft.createdAt }]
+          : []),
+        ...(last
+          ? [{ ...about, id: last.id, kind: 'feedback' as const, at: last.at, count: notes.length }]
+          : []),
+      ]
+    }),
+    ...(latest && c.makerId === them
+      ? [{ ...about, id: c.id + ':result:' + latest, kind: 'result' as const, at: latest }]
+      : []),
+  ]
+}
+
 /** For whoever owes the next step: two days ahead, on the day, and once it is late. */
 function reminder(c: Collab, me: string): Draft[] {
   const payer = c.makerId === c.senderId ? c.recipientId : c.senderId
@@ -117,6 +144,7 @@ export function notices(store: Store, from: Sources): { notices: Notice[]; notic
       const { payment } = c
       return [
         ...projectNotices(c, me.id, seen.get(c.id) ?? 0),
+        ...toolNotices(c, me.id),
         ...(state.reminders ? reminder(c, me.id) : []),
         ...(payment && ['settled', 'refunded', 'partially_refunded', 'disputed'].includes(payment.status)
           ? [

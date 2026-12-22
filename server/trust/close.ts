@@ -39,6 +39,14 @@ function eraseListings(store: Store, id: string): void {
   )
   // Private agreements include their own terms. They remain readable without the original listing.
   store.run('UPDATE collabs SET brief=NULL WHERE brief IN (SELECT id FROM briefs WHERE owner=?)', id)
+  store.run('DELETE FROM campaigns WHERE owner=?', id)
+  store.run('DELETE FROM campaign_items WHERE target IN (SELECT id FROM briefs WHERE owner=?)', id)
+  store.run('DELETE FROM drafts WHERE author=?', id)
+  store.run('DELETE FROM draft_notes WHERE author=?', id)
+  store.run(
+    "DELETE FROM post_results WHERE collab IN (SELECT id FROM collabs WHERE json_extract(payload,'$.makerId')=?)",
+    id,
+  )
   store.run('DELETE FROM briefs WHERE owner=?', id)
   store.run('DELETE FROM media WHERE owner=?', id)
   forgetSocial(store, id)
@@ -67,6 +75,7 @@ export function closeMember(store: Store, id: string): void {
   eraseListings(store, id)
   store.run('DELETE FROM seen WHERE person=?', id)
   store.run('DELETE FROM notice_state WHERE person=?', id)
+  store.run('DELETE FROM alerts WHERE person=?', id)
   store.run('DELETE FROM blocks WHERE person=? OR target=?', id, id)
   store.run('DELETE FROM sessions WHERE person=?', id)
   store.run('DELETE FROM recovery WHERE person=?', id)

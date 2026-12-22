@@ -7,6 +7,7 @@ import { check, handleError, missing, Problem, success } from './errors.ts'
 import { headers, limit, protect } from './http.ts'
 import { authService } from './people/auth.ts'
 import { flushMail } from './people/mail.ts'
+import { alertsOn, setAlerts } from './people/alerts.ts'
 import { accepted, acceptTerms, bindOwnership, revokeIdentity } from './people/ownership.ts'
 import type { Ownership } from './people/ownership.ts'
 import type { CheckoutGateway } from './payments/index.ts'
@@ -20,13 +21,16 @@ import { acquire, credentialGuard, guardMember } from './launch/quota.ts'
 import type { ProxyMode } from './launch/config.ts'
 import { exportAccount } from './people/export.ts'
 import { editProfile, oid } from './people/profiles.ts'
-import { fetchImage, normalizeImage, putImage } from './people/media.ts'
+import { fetchImage, normalizeImage, putImage, smallImage } from './people/media.ts'
 import { block, report, save } from './market/safety.ts'
 import { closeBrief, publishBrief } from './market/briefs.ts'
 import { decide, propose } from './market/negotiation.ts'
 import { markRead } from './market/history.ts'
 import { readNotices, setNoticePrefs } from './market/notices.ts'
 import { calendarFile } from './market/calendar.ts'
+import { createCampaign, deleteCampaign, updateCampaign } from './market/campaigns.ts'
+import { addNote, settleNote, shareDraft } from './market/drafts.ts'
+import { addResult, forgetFigures, removeResult, saveFigures, videoFor } from './market/results.ts'
 import { snapshot } from './market/snapshot.ts'
 import { indiaToday } from './terms.ts'
 import { seed } from './sample/seed.ts'
@@ -156,10 +160,12 @@ export function createApp(options: Configuration) {
     next()
   })
 
-  const view = (id?: string) => ({
-    ...snapshot(store, id, demo, launch?.site, social.practising(id)),
-    social: social.options(id),
-  })
+  const view = (id?: string) => {
+    const state = snapshot(store, id, demo, launch?.site, social.practising(id))
+    // Only a site that can send mail offers it.
+    if (launch && id && state.noticePrefs) state.noticePrefs.email = alertsOn(store, id)
+    return { ...state, social: social.options(id) }
+  }
   const answer = (res: Response, id?: string, status = 200) => success(res, view(id), status)
   const session = (fn: AuthAction, status = 200): RequestHandler =>
     track(async (req, res) => {
@@ -203,10 +209,13 @@ export function createApp(options: Configuration) {
     const file = calendarFile(store, member(req), pathId(req))
     res.attachment('featfolk-deadline.ics').type('text/calendar').send(file)
   })
-  router.get('/media/:id', (req, res) => {
-    const image = fetchImage(store, pathId(req), auth.current(req))
-    res.type('webp').send(image)
-  })
+  router.get(
+    '/media/:id',
+    track(async (req, res) => {
+      const image = fetchImage(store, pathId(req), auth.current(req))
+      res.type('webp').send(req.query.size === 'small' ? await smallImage(pathId(req), image) : image)
+    }),
+  )
   router.post(
     '/media',
     (req, _res, next) => {
@@ -361,6 +370,61 @@ export function createApp(options: Configuration) {
       decide(store, id, pathId(req), req.body)
     }),
   )
+  router.post(
+    '/collabs/:id/drafts',
+    write((id, req) => {
+      if (launch) guardMember(store, id, 'message')
+      shareDraft(store, id, pathId(req), req.body)
+    }, 201),
+  )
+  router.post(
+    '/drafts/:id/notes',
+    write((id, req) => {
+      if (launch) guardMember(store, id, 'message')
+      addNote(store, id, pathId(req), req.body)
+    }, 201),
+  )
+  router.put(
+    '/notes/:id',
+    write((id, req) => settleNote(store, id, pathId(req), req.body)),
+  )
+  router.post(
+    '/collabs/:id/results',
+    write((id, req) => addResult(store, id, pathId(req), req.body), 201),
+  )
+  router.delete(
+    '/results/:id',
+    write((id, req) => removeResult(store, id, pathId(req))),
+  )
+  router.post(
+    '/results/:id/check',
+    track(async (req, res) => {
+      const me = member(req)
+      const id = pathId(req)
+      const video = videoFor(store, me, id)
+      const figures = await social.figures(me, video)
+      store.transaction(() => {
+        check(member(req) === me, 'Sign in again.', 401, 'AUTH')
+        check(videoFor(store, me, id) === video, 'This post changed. Try again.', 409, 'CONFLICT')
+        saveFigures(store, me, id, figures)
+        // The channel may have been disconnected while YouTube answered.
+        forgetFigures(store)
+      })
+      answer(res, me)
+    }),
+  )
+  router.post(
+    '/campaigns',
+    write((id, req) => createCampaign(store, id, req.body), 201),
+  )
+  router.put(
+    '/campaigns/:id',
+    write((id, req) => updateCampaign(store, id, pathId(req), req.body)),
+  )
+  router.delete(
+    '/campaigns/:id',
+    write((id, req) => deleteCampaign(store, id, pathId(req))),
+  )
   router.put(
     '/collabs/:id/read',
     write((id, req) => markRead(store, id, pathId(req), read.parse(req.body).version)),
@@ -371,7 +435,14 @@ export function createApp(options: Configuration) {
   )
   router.put(
     '/me/notices',
-    write((id, req) => setNoticePrefs(store, id, req.body)),
+    write((id, req) => {
+      const { email, ...shown } = req.body ?? {}
+      if (email !== undefined) {
+        missing(launch, 'Email')
+        setAlerts(store, id, z.boolean().parse(email))
+      }
+      setNoticePrefs(store, id, shown)
+    }),
   )
   router.put(
     '/blocks/:id',
@@ -398,7 +469,7 @@ export function createApp(options: Configuration) {
     launch && !launch.site.rehearsal && launch.site.payments !== 'test' ? options.origin : undefined
   discovery(app, store, publicOrigin)
   const page = (html: string, path: string, local: string) =>
-    sharePage(store, html, path, options.origin ?? local, !publicOrigin)
+    sharePage(store, html, path, options.origin ?? local, !publicOrigin, demo)
   const flush = async () => {
     if (launch) await flushMail(store, launch.mail)
   }
@@ -411,7 +482,7 @@ export function createApp(options: Configuration) {
     settled,
     worker: () => {
       const stopSocial = social.worker()
-      const stopMail = mailWorker(store, launch?.mail)
+      const stopMail = mailWorker(store, launch?.mail, launch?.site, options.origin)
       return async () => {
         await Promise.all([stopSocial(), stopMail()])
       }

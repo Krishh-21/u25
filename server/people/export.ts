@@ -17,6 +17,7 @@ export function exportAccount(store: Store, id: string, demo: boolean, site?: La
     cases,
     payoutLinked,
     connections,
+    campaigns,
   } = snapshot(store, id, demo, site)
   check(me && email && !me.demo, 'Sign in with a member account.', 403, 'DEMO')
   const reports = store.all<AccountExport['reports'][number]>(
@@ -44,6 +45,7 @@ export function exportAccount(store: Store, id: string, demo: boolean, site?: La
     connections,
     briefs: briefs.filter((brief) => brief.ownerId === id),
     collabs,
+    ...(campaigns && { campaigns }),
     saved,
     blocked,
     reports,

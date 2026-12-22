@@ -12,10 +12,10 @@ export const rehearsalSite: LaunchSite = {
 /** Local terminal only. The container does not contain this module or any test transports. */
 export function rehearsalInbox() {
   const pending = new Map<string, { code: string; expires: number }>()
-  const send = async ({ email, code }: Delivery) => {
+  const send = async ({ email, code, kind }: Delivery) => {
     if (!email.endsWith('@example.test')) throw new Error('Use @example.test in a rehearsal.')
     if (code) pending.set(email, { code, expires: Date.now() + 600_000 })
-    else pending.delete(email)
+    else if (kind !== 'alert') pending.delete(email)
   }
   const take = (input: string) => {
     const email = input.trim().toLowerCase()

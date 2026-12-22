@@ -62,12 +62,20 @@ it('normalises uploaded images and only serves them while visible or to their ow
   const metadata = await sharp(view.body).metadata()
   expect(metadata.format).toBe('webp')
   expect(metadata.width).toBeLessThanOrEqual(1600)
+  for (const visitor of [other, other]) {
+    const small = await visitor.get(url + '?size=small').expect(200)
+    expect((await sharp(small.body).metadata()).format).toBe('webp')
+    expect((await sharp(small.body).metadata()).width).toBeLessThanOrEqual(720)
+  }
   await owner
     .patch(base + '/me')
     .set(headers)
     .send({ published: false })
     .expect(200)
   await other.get(url).expect(404)
+  // A copy already made is no way around the same rule.
+  await other.get(url + '?size=small').expect(404)
+  await owner.get(url + '?size=small').expect(200)
 })
 
 it('rejects anonymous uploads, invalid content, disallowed formats and oversize data', async () => {

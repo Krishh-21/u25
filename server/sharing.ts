@@ -1,7 +1,7 @@
 import type { Store } from './db/store.ts'
 import type { Express } from 'express'
 import { indiaToday } from './terms.ts'
-import { person } from './people/profiles.ts'
+import { listPeople, person } from './people/profiles.ts'
 import { getBrief } from './market/briefs.ts'
 
 type Preview = { title: string; description: string; image?: string }
@@ -114,8 +114,43 @@ function escape(value: string) {
     .replaceAll('>', '&gt;')
 }
 
+const early = (href: string, media?: string) =>
+  '<link rel="preload" as="image" fetchpriority="high" href="' +
+  escape(href) +
+  (media ? '" media="' + media : '') +
+  '" />'
+
+/** The photos a page opens with, in the order the web client shows them, so they need not wait for its code. */
+function openingPhotos(store: Store, path: string, samples: boolean) {
+  const role = path === '/' || path === '/creators' ? 'creator' : path === '/brands' ? 'brand' : undefined
+  if (!role) return [preview(store, path)?.image]
+  const listed = listPeople(store).filter(
+    (member) => member.role === role && member.published && (samples || !member.demo),
+  )
+  // The front page skips anyone without a photo. The directory shows them a lettered plate.
+  return (path === '/' ? listed.filter((member) => member.avatar) : listed)
+    .slice(0, 2)
+    .map((member) => member.avatar)
+}
+
 /** Link unfurlers get only public information, independent of the request's session. */
-export function sharePage(store: Store, template: string, path: string, origin: string, demo: boolean) {
+export function sharePage(
+  store: Store,
+  source: string,
+  path: string,
+  origin: string,
+  demo: boolean,
+  samples = demo,
+) {
+  const links = openingPhotos(store, path, samples)
+    .filter((image) => image !== undefined && image !== '')
+    .flatMap((image) =>
+      // Phones ask for the smaller copy of a member's photo, so each screen loads one version only.
+      image!.startsWith('/api/')
+        ? [early(image + '?size=small', '(max-width: 820px)'), early(image!, '(min-width: 820.02px)')]
+        : [early(image!)],
+    )
+  const template = links.length ? source.replace('</head>', () => links.join('\n') + '\n</head>') : source
   const data = publicPages.get(path) ?? preview(store, path)
   const robots = '<meta name="robots" content="noindex,nofollow" />'
   if (!data) return template.replace('</head>', robots + '\n</head>')

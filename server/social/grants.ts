@@ -131,5 +131,16 @@ export function grantManager(store: Store, { youtube, key }: SocialServices) {
     if (!row || !youtube || !key) return false
     return youtube.valid(open(key, row), subject)
   }
-  return { reserve, tick, confirm }
+  /** Figures for one of the member's own videos, read with the access they gave when connecting. */
+  async function figures(person: string, video: string) {
+    const row = store.one<Sealed & { subject: string }>(
+      `SELECT g.id,g.sealed,l.subject FROM social_links l JOIN social_grants g ON g.id=l.grant_id
+       WHERE l.person=? AND l.provider='youtube' AND l.expires>?`,
+      person,
+      Date.now(),
+    )
+    check(row && youtube && key, 'Connect your YouTube channel first.', 409, 'SOCIAL_CONFLICT')
+    return youtube.figures(open(key, row), row.subject, video)
+  }
+  return { reserve, tick, confirm, figures }
 }

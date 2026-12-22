@@ -85,7 +85,7 @@ it('upgrades a v1 workspace without replacing existing accounts or conversations
   try {
     bindMode(upgraded, true)
     expect(inspectDatabase(upgraded)).toEqual(previous)
-    expect(upgraded.one('PRAGMA user_version')).toEqual({ user_version: 6 })
+    expect(upgraded.one('PRAGMA user_version')).toEqual({ user_version: 7 })
     expect(upgraded.all('SELECT * FROM mail_outbox')).toEqual([])
     expect(upgraded.all('SELECT * FROM recovery')).toEqual([])
     expect(upgraded.all('SELECT * FROM restrictions')).toEqual([])

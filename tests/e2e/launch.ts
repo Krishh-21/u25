@@ -94,7 +94,7 @@ export async function isolate(context: BrowserContext, site: Launch) {
   const external: string[] = []
   context.on('page', (page) => page.on('pageerror', (error) => errors.push(error.name)))
   context.on('response', (r) => {
-    if (r.status() >= 500) errors.push('HTTP ' + r.status())
+    if (r.status() >= 500) errors.push('HTTP ' + r.status() + ' ' + r.url().replace(site.origin, ''))
   })
   // Never let a release test navigate to a provider or submit an address to one.
   await context.route('**/*', async (route) => {

@@ -5,6 +5,7 @@ import { api } from '../../../shared/api.ts'
 import { useTitle } from '../components/layout.tsx'
 import { BriefRow, nameOf, Pic, SaveButton } from '../components/people.tsx'
 import { Safety } from '../components/Safety.tsx'
+import { Signals } from '../components/signals.tsx'
 import { SocialBadges } from '../components/social.tsx'
 import { CheckedBadge } from '../components/trust.tsx'
 import { Dialog, Empty } from '../components/ui.tsx'
@@ -47,7 +48,7 @@ function Viewer({ p, n }: { p: Profile, n: number }) {
       title={work.title} className="viewer" onClose={() => navigate(base, { preventScrollReset: true })}
       onKeyDown={key => { if (key === 'ArrowRight') go(n + 1); else if (key === 'ArrowLeft') go(n - 1) }}
     >
-      <div className="viewer-pic" key={n}><Pic src={work.image} alt={work.title} seed={work.title} eager /></div>
+      <div className="viewer-pic" key={n}><Pic src={work.image} alt={work.title} seed={work.title} eager size="full" /></div>
       <div className="viewer-text">
         <p>{work.role ? `${work.role} by ${p.name}` : `By ${p.name}`}</p>
         {me?.id !== p.id && <Approach p={p} />}
@@ -103,10 +104,13 @@ export function ProfilePage() {
   const feedback = reviews.filter(r => r.profileId === visible.id)
   const links = visible.links.map(safeUrl).filter(u => u !== undefined)
   const facts: [string, string][] = [
-    ['Speaks', visible.languages.join(', ')],
     ['Makes', visible.formats.join(', ')],
     ['Open to', visible.accepts.map(m => modeNames[m]).join(', ')],
+  ]
+  // What people check before they ask, so it sits by the name.
+  const quick: [string, string][] = [
     ['Starts at', visible.startingFee > 0 ? money(visible.startingFee, visible.currency) : ''],
+    ['Speaks', visible.languages.join(', ')],
     ['Finished here', visible.completed ? count(visible.completed, 'project') : ''],
   ]
   const work = visible.portfolio.length > 0 && (
@@ -137,7 +141,12 @@ export function ProfilePage() {
         <div className="profile-id">
           <h1>{visible.name}</h1>
           <p className="lede">{visible.headline}</p>
+          <dl className="quick">
+            {quick.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            {feedback.length > 0 && <div><dt>Reviews</dt><dd><a href="#reviews-title">{feedback.length}<span className="sr">, read them</span></a></dd></div>}
+          </dl>
           {visible.checked && <CheckedBadge />}
+          <Signals p={visible} />
           <SocialBadges key={visible.id} badges={visible.socials} />
           <p className="meta">{[visible.categories.join(', '), place(visible), visible.country].filter(Boolean).join(' / ')}</p>
           <div className="row">

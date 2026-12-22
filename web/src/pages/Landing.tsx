@@ -1,12 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useViewTransitionState } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, useReducedMotion } from 'motion/react'
+import * as m from 'motion/react-m'
 import { Shuffle } from 'lucide-react'
 import { modes } from '../../../shared/contracts.ts'
 import type { Mode, Profile, Terms } from '../../../shared/contracts.ts'
+import { Crate } from '../components/crate.tsx'
 import { DealSheet } from '../components/terms.tsx'
 import { useTitle } from '../components/layout.tsx'
 import { BriefRow, Pic } from '../components/people.tsx'
+import { TurnButton, TurnLine, useTurns } from '../components/turns.tsx'
 import { Choice } from '../components/ui.tsx'
 import { filterProfiles, isOpen } from '../lib/discover.ts'
 import { indiaToday, modeNames, place } from '../lib/format.ts'
@@ -30,11 +33,11 @@ function StageHalf({ p, side }: { p: Profile, side: 'left' | 'right' }) {
     <div className={`half ${side}`}>
       <div className="half-pic" style={moving ? { viewTransitionName: 'portrait' } : undefined}>
         <AnimatePresence initial={false}>
-          <motion.div key={key} {...motionProps}>
+          <m.div key={key} {...motionProps}>
             <Link to={to} viewTransition aria-label={`${p.name}, open portfolio`} tabIndex={-1}>
               <Pic src={p.avatar} alt="" seed={p.name} eager />
             </Link>
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
       <p className="half-name"><Link to={to} viewTransition>{p.name}</Link></p>
@@ -107,27 +110,6 @@ function Lineup({ people }: { people: Profile[] }) {
   )
 }
 
-function WorkWall({ people }: { people: Profile[] }) {
-  const seen = new Set<string>()
-  const pieces = people
-    .flatMap(p => p.portfolio.map((w, i) => ({ p, w, i })))
-    // Everyone's first piece before anyone's second.
-    .sort((a, b) => a.i - b.i)
-    .filter(({ w }) => w.image && !seen.has(w.image) && seen.add(w.image))
-    .slice(0, 5)
-  if (pieces.length < 3) return null
-  return (
-    <section className={`wall n${pieces.length}`} aria-label="Recent work">
-      {pieces.map(({ p, w, i }) => (
-        <Link key={p.id + i} to={`/p/${p.handle}/work/${i + 1}`}>
-          <Pic src={w.image} alt="" seed={w.title} />
-          <span><b>{w.title}</b> {p.name}</span>
-        </Link>
-      ))}
-    </section>
-  )
-}
-
 const example = (due: string): Record<Mode, Terms> => {
   const base: Terms = {
     mode: 'paid', currency: 'INR', fee: 8000, perk: '', payment: 'Within 7 days of approval', work: 'One 30 second film of the new menu',
@@ -145,19 +127,41 @@ const example = (due: string): Record<Mode, Terms> => {
 
 function Exchange() {
   const [mode, setMode] = useState<Mode>('mixed')
+  const box = useRef<HTMLDivElement>(null)
+  const turns = useTurns(box)
   const due = indiaToday(Date.now() + 21 * 86_400_000)
+  const terms = example(due)
+  const next = () => {
+    setMode(modes[(modes.indexOf(mode) + 1) % modes.length])
+    turns.setPicked(false)
+  }
   return (
     <section className="exchange" aria-labelledby="exchange-title">
-      <div>
+      <div className="exchange-pick">
         <h2 id="exchange-title">Money, a meal or a favour. Write it down.</h2>
-        <Choice
-          legend="Show an example offer" hideLegend look="type" value={mode} onChange={setMode}
-          options={modes.map(m => ({ value: m, label: modeNames[m] }))}
-        />
+        <div {...turns.keys}>
+          <Choice
+            legend="Show an example offer" hideLegend look="type" value={mode} onChange={m => { setMode(m); turns.setPicked(true) }}
+            options={modes.map(m => ({ value: m, label: modeNames[m] }))}
+          />
+        </div>
+        {turns.moves && (
+          <div className="exchange-turn">
+            <TurnButton turns={turns} of="switching examples" />
+            <TurnLine turns={turns} id={mode} onTurn={next} />
+          </div>
+        )}
       </div>
-      <div className="exchange-sheet">
+      <div className="exchange-sheet" ref={box}>
         <p className="credit">Mira <i>feat.</i> {mode === 'unpaid' ? 'Kai' : 'a café'}</p>
-        <DealSheet terms={example(due)[mode]} maker="Mira" payer={mode === 'unpaid' ? 'Kai' : 'The café'} label="Example offer" />
+        {/* All five share one space, so the page below never moves when they change. */}
+        <div className="sheets" onPointerEnter={e => { if (e.pointerType === 'mouse') turns.setPointed(true) }} onPointerLeave={() => turns.setPointed(false)}>
+          {modes.map(m => (
+            <div key={m} className={m === mode ? 'on' : undefined} style={{ visibility: m === mode ? undefined : 'hidden' }}>
+              <DealSheet terms={terms[m]} maker="Mira" payer={m === 'unpaid' ? 'Kai' : 'The café'} label="Example offer" />
+            </div>
+          ))}
+        </div>
         <p className="example-note">A made-up example. <Link to="/how-it-works">How offers work</Link></p>
       </div>
     </section>
@@ -174,7 +178,7 @@ export function Landing() {
     <div className="landing">
       <Hero people={faces} />
       {creators.length > 2 && <Lineup people={creators.slice(0, 10)} />}
-      <WorkWall people={creators} />
+      <Crate people={creators} />
       {open.length > 0 && (
         <section className="calls" aria-labelledby="calls-title">
           <h2 id="calls-title">Briefs open now</h2>

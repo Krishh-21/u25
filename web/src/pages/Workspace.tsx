@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Page } from '../components/layout.tsx'
 import { BriefRow, CollabRow, Face, nameOf } from '../components/people.tsx'
 import { PlatformIcon } from '../components/social.tsx'
+import { FirstSteps, firstSteps } from '../components/start.tsx'
 import { filterBriefs, profileProblems } from '../lib/discover.ts'
 import { perspective } from '../lib/collab.ts'
 import type { Bucket } from '../lib/collab.ts'
@@ -35,6 +36,7 @@ export default function Workspace() {
     .filter(b => b.ownerId !== me.id && !collabs.some(c => c.briefId === b.id))
   const fits = available.filter(b => me.categories.includes(b.category))
   const missing = profileProblems(me)
+  const steps = firstSteps(me, { briefs, collabs, social, connections })
 
   const ownBriefs = (brand || mine.length > 0) && (
     <Block title="Your briefs" more={mine.length ? ['/briefs/yours', 'See all'] : ['/briefs/new', brand ? 'New brief' : 'New call']}>
@@ -59,7 +61,7 @@ export default function Workspace() {
           <Link to={missing.length ? '/onboarding' : '/workspace/profile'}>Finish your profile</Link>
         </p>
       )}
-      {!connections.length && canConnect(social) && (
+      {!steps.length && !connections.length && canConnect(social) && (
         <section className="connect-invite" aria-label="Social accounts">
           <span className="connect-icons" aria-hidden>{providers.filter(p => offers(social, p)).map(p => <PlatformIcon key={p} provider={p} />)}</span>
           <p><b>Show a channel you have access to.</b> {social?.practice ? 'Try it here with a made-up account.' : 'It’s optional, and private until you say otherwise.'}</p>
@@ -68,7 +70,9 @@ export default function Workspace() {
       )}
       <div className="workspace-grid">
         <div>
-          <Block title="Your move">{yours.length ? <ul>{yours}</ul> : <p className="note">Nothing is waiting on you.</p>}</Block>
+          {steps.length > 0
+            ? <FirstSteps steps={steps} />
+            : <Block title="Your move">{yours.length ? <ul>{yours}</ul> : <p className="note">Nothing is waiting on you.</p>}</Block>}
           {going.length > 0 && <Block title="In progress" more={['/bookings', 'Bookings']}><ul>{going}</ul></Block>}
           {waiting.length > 0 && <Block title="Waiting on them"><ul>{waiting}</ul></Block>}
           {brand && ownBriefs}

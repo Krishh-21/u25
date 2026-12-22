@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../../shared/api.ts'
 import { modes } from '../../../shared/contracts.ts'
 import type { Brief, Profile, Proposal, Terms } from '../../../shared/contracts.ts'
 import { Page } from '../components/layout.tsx'
 import { Face, nameOf, SampleNotice } from '../components/people.tsx'
 import { DealSheet, TermsForm } from '../components/terms.tsx'
-import { Button, Choice, Empty, Form, Text } from '../components/ui.tsx'
+import { Button, Choice, differs, Empty, Form, sent, Text, UnsavedGuard } from '../components/ui.tsx'
 import { indiaToday, withNext } from '../lib/format.ts'
 import { useData, useMe, useStore } from '../lib/store.tsx'
 import { blankTerms, cleanTerms, termsProblems } from '../lib/terms.ts'
@@ -35,7 +35,7 @@ function useSend() {
     const result = await run(() => api.propose(proposal), 'Sent')
     if (!result.ok) return result.message
     const created = result.data.collabs.find(c => !known.has(c.id))
-    navigate(created ? `/inbox/${created.id}` : '/inbox')
+    navigate(created ? `/inbox/${created.id}` : '/inbox', sent)
     return null
   }
 }
@@ -65,12 +65,22 @@ export function Propose() {
 
 function ProposeForm({ me, them }: { me: Profile, them: Profile }) {
   const send = useSend()
+  const { briefs, collabs } = useData()
+  const [params] = useSearchParams()
+  // Starts from terms that already exist: a finished project with this person, or the member's own brief.
+  const [again] = useState(() => collabs.find(c => c.id === params.get('again') && [c.senderId, c.recipientId].includes(them.id)))
+  const [source] = useState(() => again ?? briefs.find(b => b.id === params.get('brief') && b.ownerId === me.id))
   const allowed = modes.filter(m => them.accepts.includes(m))
   const peers = me.role === 'creator' && them.role === 'creator'
-  const [maker, setMaker] = useState<'me' | 'them'>(me.role === 'creator' ? 'me' : 'them')
-  const [title, setTitle] = useState('')
+  const [maker, setMaker] = useState<'me' | 'them'>(peers && source ? again?.makerId === me.id ? 'me' : 'them' : me.role === 'creator' ? 'me' : 'them')
+  const [title, setTitle] = useState(source?.title ?? '')
   const [message, setMessage] = useState('')
-  const [terms, setTerms] = useState<Terms>(() => ({ ...blankTerms(me.currency), mode: allowed[0] ?? 'paid' }))
+  const [terms, setTerms] = useState<Terms>(() => {
+    const base = source?.terms ?? blankTerms(me.currency)
+    const due = again || base.due < indiaToday() ? '' : base.due
+    return { ...base, due, mode: source && allowed.includes(base.mode) ? base.mode : allowed[0] ?? 'paid' }
+  })
+  const [start] = useState({ maker, title, message, terms })
   const [tried, setTried] = useState(false)
   const theirName = nameOf(them)
   const names = maker === 'me' ? { maker: 'You', payer: theirName } : { maker: theirName, payer: 'You' }
@@ -84,10 +94,12 @@ function ProposeForm({ me, them }: { me: Profile, them: Profile }) {
   }
   return (
     <Page title={me.role === 'brand' ? `Make ${theirName} an offer` : `Pitch ${theirName}`} className="offer">
+      <UnsavedGuard when={differs({ maker, title, message, terms }, start)} title="Leave this offer?" body="It hasn’t been sent, and what you wrote will be lost." stay="Keep writing" />
       <div className="split">
         <Form onSubmit={submit}>
           {busy => (
             <>
+              {source && <p className="note">Filled in from {again ? 'your last project together' : 'your brief'}, “{source.title}”. {again ? 'Pick a new date, and change' : 'Change'} anything you like before you send it.</p>}
               <Text label="Title" value={title} max={100} error={tried ? need3(title) : undefined} onChange={setTitle} placeholder="Give the idea a name" />
               <Text label="Message" rows={5} value={message} max={1500} error={tried ? need3(message) : undefined} onChange={setMessage} hint={`Say why ${theirName}, and what you have in mind.`} />
               {peers && (
@@ -135,7 +147,8 @@ function ApplyForm({ me, b, owner }: { me: Profile, b: Brief, owner: Profile | u
   const send = useSend()
   const [message, setMessage] = useState('')
   const [custom, setCustom] = useState<'as-is' | 'changed'>('as-is')
-  const [terms, setTerms] = useState(b.terms)
+  const [start] = useState(b.terms)
+  const [terms, setTerms] = useState(start)
   const [tried, setTried] = useState(false)
   const names = { maker: 'You', payer: nameOf(owner) }
   const changed = custom === 'changed'
@@ -148,6 +161,7 @@ function ApplyForm({ me, b, owner }: { me: Profile, b: Brief, owner: Profile | u
   }
   return (
     <Page title={`Apply to ${b.title}`} className="offer">
+      <UnsavedGuard when={!!message.trim() || (changed && differs(terms, start))} title="Leave this application?" body="It hasn’t been sent, and what you wrote will be lost." stay="Keep writing" />
       <div className="split">
         <Form onSubmit={submit}>
           {busy => (

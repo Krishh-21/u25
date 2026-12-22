@@ -6,7 +6,7 @@ import { useTitle } from '../components/layout.tsx'
 import { Pic } from '../components/people.tsx'
 import { AcceptFields, cleanWork, FeeFields, isBlank, MAX_PIECES, parseFee, PieceFields, PlaceFields, workProblem } from '../components/profile-fields.tsx'
 import { Upload } from '../components/Upload.tsx'
-import { Button, Chips, Form, Text } from '../components/ui.tsx'
+import { Button, Chips, Form, sent, Text, UnsavedGuard } from '../components/ui.tsx'
 import { crafts, languages, pickFields } from '../lib/discover.ts'
 import { place, safeNext } from '../lib/format.ts'
 import { useMe, useStore } from '../lib/store.tsx'
@@ -24,10 +24,11 @@ export default function Onboarding() {
   const [publishing, setPublishing] = useState(false)
   const [step, setStep] = useState(0)
   const [tried, setTried] = useState(false)
+  const [touched, setTouched] = useState(false)
   const [f, setF] = useState<ProfileFields>(() => pickFields(me))
   const [fee, setFee] = useState(me.startingFee ? String(me.startingFee) : '')
   const [piece, setPiece] = useState(blank)
-  const set = (part: Partial<ProfileFields>) => setF(old => ({ ...old, ...part }))
+  const set = (part: Partial<ProfileFields>) => { setTouched(true); setF(old => ({ ...old, ...part })) }
   const brand = me.role === 'brand'
   const titles = [brand ? 'Introduce the brand' : 'Introduce yourself', brand ? 'What are you into?' : 'What do you make?', 'What’s welcome?', 'Show one thing']
   useTitle(titles[step])
@@ -73,18 +74,20 @@ export default function Onboarding() {
         return leave()
       }
       setTried(false)
+      setTouched(false)
       setStep(step + 1)
       window.scrollTo(0, 0)
       return null
     })
   }
   const leave = async () => {
-    navigate(safeNext(next))
+    navigate(safeNext(next), sent)
     return null
   }
   const show = tried
   return (
     <div className="onboarding">
+      <UnsavedGuard when={touched || !isBlank(piece)} body="This step hasn’t been saved yet." />
       <div className="onboarding-form">
         <p className="steps" aria-label={`Step ${step + 1} of ${titles.length}`} role="img">
           {titles.map((t, i) => <span key={t} className={i <= step ? 'on' : undefined} />)}
@@ -112,7 +115,7 @@ export default function Onboarding() {
               {step === 2 && (
                 <>
                   <AcceptFields value={f} set={set} error={show ? problems[2].accepts : undefined} />
-                  {!brand && <FeeFields text={fee} onText={setFee} value={f} set={set} error={show ? problems[2].fee : undefined} />}
+                  {!brand && <FeeFields text={fee} onText={text => { setTouched(true); setFee(text) }} value={f} set={set} error={show ? problems[2].fee : undefined} />}
                 </>
               )}
               {step === 3 && (
@@ -134,7 +137,7 @@ export default function Onboarding() {
                   <Link to="/workspace/profile" className="btn solid">Open the profile editor</Link>
                 </div>
               )}
-              <div className="row">
+              <div className="row dock">
                 {!overtaken && <Button type="submit" look="accent" className="big" busy={busy}>{last ? 'Publish profile' : 'Continue'}</Button>}
                 {last && !overtaken && <Button type="submit" look="line" value="private" disabled={busy}>Keep it private for now</Button>}
                 {step > 0 && <Button look="quiet" disabled={busy} onClick={() => { setStep(step - 1); setTried(false) }}>Back</Button>}

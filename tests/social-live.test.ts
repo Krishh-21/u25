@@ -66,6 +66,7 @@ async function setup(enabled = true) {
   const google = vi.fn<LoginClient['exchange']>().mockResolvedValue({ accounts: channels, credential })
   const revoke = vi.fn().mockResolvedValue(undefined)
   const valid = vi.fn().mockResolvedValue(true)
+  const figures = vi.fn().mockResolvedValue({ views: 100 })
   const social: SocialServices = enabled
     ? {
         key,
@@ -76,6 +77,7 @@ async function setup(enabled = true) {
           exchange: google,
           revoke,
           valid,
+          figures,
         },
       }
     : {}

@@ -79,8 +79,8 @@ test('brand and creator counter, agree, exchange messages, revise, approve, ackn
     await page.locator('label').filter({ has: fourthStar }).click()
     await expect(fourthStar).toBeChecked()
     await field(page, 'How was it to work together?').fill('Clear notes and a good handover.')
-    await button(page, 'Publish review').click()
-    await expect(button(page, 'Publish review')).toBeHidden()
+    await button(page, 'Send review').click()
+    await expect(button(page, 'Send review')).toBeHidden()
     const data = await state(brand)
     const project = data.collabs.find((c) => c.title === 'A rooftop lookbook')
     expect(project).toMatchObject({
@@ -90,7 +90,21 @@ test('brand and creator counter, agree, exchange messages, revise, approve, ackn
       revisionsUsed: 1,
     })
     expect(project?.terms.fee).toBe(24000)
-    expect(data.reviews[0].text).toBe('Clear notes and a good handover.')
+    // Neither side can read the other's review before writing their own.
+    expect(data.reviews).toEqual([])
+    expect(JSON.stringify(data)).not.toContain('Clear notes and a good handover.')
+    await brand.reload()
+    await expect(brand.getByText(/Write yours to read it/).first()).toBeVisible()
+    await button(brand, 'Leave a review').click()
+    await brand
+      .locator('label')
+      .filter({ has: brand.getByRole('radio', { name: '5 stars' }) })
+      .click()
+    await field(brand, 'How was it to work together?').fill('Quick, careful and kind.')
+    await button(brand, 'Send review').click()
+    await expect(button(brand, 'Send review')).toBeHidden()
+    await expect(brand.getByText('Clear notes and a good handover.')).toBeVisible()
+    expect((await state(page)).reviews).toHaveLength(2)
   } finally {
     await reviewer.close()
   }

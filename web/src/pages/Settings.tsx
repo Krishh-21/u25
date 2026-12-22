@@ -7,9 +7,10 @@ import { NewPassword } from '../components/email-code.tsx'
 import { Page, useLogout } from '../components/layout.tsx'
 import { Connections, countScope, linkScope } from '../components/social.tsx'
 import { Payouts, ProfileCheck } from '../components/trust.tsx'
-import { Button, Form, Switch, Text } from '../components/ui.tsx'
+import { Button, Choice, Form, Switch, Text } from '../components/ui.tsx'
 import { profileProblems } from '../lib/discover.ts'
 import { passwordProblem } from '../lib/format.ts'
+import { useLanguage } from '../lib/language.tsx'
 import { canConnect } from '../lib/social.ts'
 import { useData, useMe, useSite, useStore } from '../lib/store.tsx'
 
@@ -49,6 +50,7 @@ export default function Settings() {
   const { email, blocked, profiles, site, emailVerified, check, cases = [], social, connections = [] } = useData()
   const { act } = useStore()
   const logout = useLogout()
+  const { t, language, choose } = useLanguage()
   const missing = profileProblems(me)
   const checking = check?.status === 'pending' || check?.status === 'approved'
   const waiting = cases.filter(c => !c.resolvedAt).length
@@ -67,6 +69,13 @@ export default function Settings() {
             checked={me.available} onChange={available => void act(() => api.edit({ available }))}
           />
           <p><Link to="/workspace/profile">Edit profile</Link></p>
+        </div>
+      </section>
+      <section>
+        <h2>{t('Language')}</h2>
+        <div>
+          <Choice legend="Language" hideLegend look="pills" value={language} onChange={choose} options={[{ value: 'en', label: 'English' }, { value: 'hi', label: 'हिन्दी' }]} />
+          <p className="hint">Hindi covers the menu, offers and project steps. The rest is still in English. {t('Your messages, names and prices are never translated.')}</p>
         </div>
       </section>
       {(social || connections.length > 0) && (

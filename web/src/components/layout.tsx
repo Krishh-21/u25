@@ -5,11 +5,12 @@ import { Bell, Bookmark, CalendarDays, Compass, House, Link2, Megaphone, Menu as
 import { api } from '../../../shared/api.ts'
 import { withoutReturn } from '../lib/checkout.ts'
 import { withNext } from '../lib/format.ts'
+import { useLanguage, useT } from '../lib/language.tsx'
 import { describe } from '../lib/notices.ts'
 import { useData, useStore } from '../lib/store.tsx'
 import { Contact, TermsGate } from './consent.tsx'
 import { Face } from './people.tsx'
-import { Dialog, Menu, Toasts, useClickFocus } from './ui.tsx'
+import { Dialog, holdsText, LeaveGuard, Menu, Toasts, useClickFocus } from './ui.tsx'
 
 export function Wordmark() {
   return <span className="wordmark">feat<i>.</i>folk</span>
@@ -20,9 +21,25 @@ export function useLogout() {
   const navigate = useNavigate()
   // Leave the private page first, so signing out never bounces through the login screen.
   return async () => {
+    // Typed text gets its warning. Signing out then waits for the answer.
+    if (holdsText()) return navigate('/', { state: { logout: true } })
     await navigate('/')
     await act(api.logout, 'Logged out')
   }
+}
+
+/** Finishes signing out once someone has agreed to leave their unsent text. */
+function useLeaving() {
+  const { act } = useStore()
+  const navigate = useNavigate()
+  const { pathname, state } = useLocation()
+  const leaving = pathname === '/' && !!(state as { logout?: boolean } | null)?.logout
+  useEffect(() => {
+    if (!leaving) return
+    // Taken out of the history first, so coming back to this entry never signs anyone out again.
+    void navigate('/', { replace: true, state: null })
+    void act(api.logout, 'Logged out')
+  }, [leaving, act, navigate])
 }
 
 const legalLinks = [['/terms', 'Terms'], ['/privacy', 'Privacy'], ['/support', 'Support']] as const
@@ -40,7 +57,7 @@ function useSections(): Section[] {
   return [
     { to: '/workspace', text: 'Home', Icon: House, on: pathname === '/workspace' },
     { to: '/creators', text: 'Discover', Icon: Compass, on: at('/creators', '/brands', '/propose', '/p') && !profile },
-    { to: '/briefs', text: 'Casting calls', short: 'Calls', Icon: Megaphone, on: at('/briefs') },
+    { to: '/briefs', text: 'Casting calls', short: 'Calls', Icon: Megaphone, on: at('/briefs', '/campaigns') },
     { to: '/bookings', text: 'Bookings', Icon: CalendarDays, on: at('/bookings') },
     { to: '/inbox', text: 'Messages', Icon: MessageCircle, on: at('/inbox'), unread: collabs.filter(c => c.unread).length },
     { to: '/wallet', text: 'Wallet', Icon: Wallet, on: at('/wallet') },
@@ -49,7 +66,8 @@ function useSections(): Section[] {
 }
 
 function SectionLink({ to, text, Icon, on, unread = 0 }: Section) {
-  return <Link to={to} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined}><Icon aria-hidden /><span>{text}</span><Unread n={unread} /></Link>
+  const t = useT()
+  return <Link to={to} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined}><Icon aria-hidden /><span>{t(text)}</span><Unread n={unread} /></Link>
 }
 
 /** Fetches the menu's pages shortly after sign-in, so a click never waits on a slow or dropped connection. */
@@ -57,13 +75,14 @@ function useReadySections() {
   useEffect(() => {
     const later = setTimeout(() => void Promise.allSettled([
       import('../pages/Bookings.tsx'), import('../pages/Wallet.tsx'), import('../pages/Notifications.tsx'),
-      import('../pages/Inbox.tsx'), import('../pages/Calls.tsx'),
+      import('../pages/Inbox.tsx'), import('../pages/Calls.tsx'), import('../pages/Campaigns.tsx'),
     ]), 1200)
     return () => clearTimeout(later)
   }, [])
 }
 
 function SideMenu() {
+  const t = useT()
   useReadySections()
   const { social } = useData()
   const sections = useSections()
@@ -71,9 +90,9 @@ function SideMenu() {
     <nav aria-label="Your account" className="side">
       <div>{sections.map(s => <SectionLink key={s.to} {...s} />)}</div>
       <div className="side-more">
-        <NavLink to="/saved"><Bookmark aria-hidden /><span>Saved</span></NavLink>
-        {social && <NavLink to="/connect"><Link2 aria-hidden /><span>Connect accounts</span></NavLink>}
-        <NavLink to="/settings"><Settings aria-hidden /><span>Settings</span></NavLink>
+        <NavLink to="/saved"><Bookmark aria-hidden /><span>{t('Saved')}</span></NavLink>
+        {social && <NavLink to="/connect"><Link2 aria-hidden /><span>{t('Connect accounts')}</span></NavLink>}
+        <NavLink to="/settings"><Settings aria-hidden /><span>{t('Settings')}</span></NavLink>
       </div>
     </nav>
   )
@@ -81,7 +100,8 @@ function SideMenu() {
 
 /** The directory and the calls board each have a few sides. Links, so each one has its own address. */
 function Sides({ label, links }: { label: string, links: [to: string, text: string][] }) {
-  return <nav aria-label={label} className="sides">{links.map(([to, text]) => <NavLink key={to} to={to} end>{text}</NavLink>)}</nav>
+  const t = useT()
+  return <nav aria-label={label} className="sides">{links.map(([to, text]) => <NavLink key={to} to={to} end>{t(text)}</NavLink>)}</nav>
 }
 export function DiscoverTabs() {
   return useData().me && <Sides label="Discover" links={[['/creators', 'Creators'], ['/brands', 'Brands']]} />
@@ -91,7 +111,7 @@ export function CallTabs() {
   if (!me) return null
   const mine = briefs.filter(b => b.ownerId === me.id).length
   const sent = collabs.filter(c => c.briefId && c.senderId === me.id).length
-  return <Sides label="Casting calls" links={[['/briefs', 'Open calls'], ['/briefs/yours', `Your calls (${mine})`], ...(me.role === 'creator' ? [['/briefs/applied', `Applied (${sent})`] as [string, string]] : [])]} />
+  return <Sides label="Casting calls" links={[['/briefs', 'Open calls'], ['/briefs/yours', `Your calls (${mine})`], ...(me.role === 'creator' ? [['/briefs/applied', `Applied (${sent})`] as [string, string]] : [['/campaigns', 'Campaigns'] as [string, string]])]} />
 }
 
 function Unread({ n }: { n: number }) {
@@ -99,6 +119,7 @@ function Unread({ n }: { n: number }) {
 }
 
 function Header() {
+  const { t, language, choose } = useLanguage()
   const { me, site, social, notices = [] } = useData()
   const sections = useSections()
   const [open, setOpen] = useState(false)
@@ -119,15 +140,16 @@ function Header() {
       )}
       {me ? (
         <div className="top-side">
-          <NavLink to="/notifications" className="icon-btn bell" title="Notifications"><Bell aria-hidden /><span className="sr">Notifications</span><Unread n={notices.filter(n => !n.read).length} /></NavLink>
+          <NavLink to="/notifications" className="icon-btn bell" title="Notifications"><Bell aria-hidden /><span className="sr">{t('Notifications')}</span><Unread n={notices.filter(n => !n.read).length} /></NavLink>
           <Menu label="Account" className="face-btn" trigger={<Face p={me} />}>
             <p>{me.name}</p>
-            <Link to={`/p/${me.handle}`}>View profile</Link>
-            <Link to="/workspace/profile">Edit profile</Link>
-            {social && <Link to="/connect">Connect accounts</Link>}
-            <Link to="/settings">Settings</Link>
-            {site && <Link to="/support">Support</Link>}
-            <button type="button" onClick={logout}>Log out</button>
+            <Link to={`/p/${me.handle}`}>{t('View profile')}</Link>
+            <Link to="/workspace/profile">{t('Edit profile')}</Link>
+            {social && <Link to="/connect">{t('Connect accounts')}</Link>}
+            <Link to="/settings">{t('Settings')}</Link>
+            {site && <Link to="/support">{t('Support')}</Link>}
+            <button type="button" lang={language === 'hi' ? 'en' : 'hi'} onClick={() => choose(language === 'hi' ? 'en' : 'hi')}>{language === 'hi' ? 'English' : 'हिन्दी'}</button>
+            <button type="button" onClick={logout}>{t('Log out')}</button>
           </Menu>
         </div>
       ) : (
@@ -142,7 +164,7 @@ function Header() {
           <nav aria-label="Menu">
             {publicLinks.map(([to, text]) => <Link key={to} to={to}>{text}</Link>)}
             {me
-              ? <>{sections.filter(s => ['Wallet', 'Profile'].includes(s.text)).map(s => <Link key={s.to} to={s.to}>{s.text}</Link>)}<Link to="/saved">Saved</Link><Link to="/settings">Settings</Link></>
+              ? <>{sections.filter(s => ['Wallet', 'Profile'].includes(s.text)).map(s => <Link key={s.to} to={s.to}>{t(s.text)}</Link>)}<Link to="/saved">{t('Saved')}</Link><Link to="/settings">{t('Settings')}</Link></>
               : <Link to="/login">Log in</Link>}
             <Link to="/how-it-works" className="lesser">How offers work</Link>
             {social && <Link to="/connect" className="lesser">Connect accounts</Link>}
@@ -150,7 +172,7 @@ function Header() {
           </nav>
         </Dialog>
       )}
-      {me && (
+      {me && pathname !== '/onboarding' && (
         <nav aria-label="Shortcuts" className="tabs">
           {sections.slice(0, 5).map(s => <SectionLink key={s.to} {...s} text={s.short ?? s.text} />)}
         </nav>
@@ -231,6 +253,7 @@ export function Layout() {
   useRouteFocus()
   useClickFocus()
   useArrivals()
+  useLeaving()
   const { data, failure, arrivals, refresh } = useStore()
   const { pathname, search } = useLocation()
   const clean = withoutReturn(search)
@@ -268,10 +291,11 @@ export function Layout() {
           <main id="main" tabIndex={-1} className={data.me ? 'with-tabs' : undefined}>
             <Suspense fallback={<p role="status" className="page-wait"><span className="sr">Loading</span></p>}><Outlet key={/^\/(creator|brand)\/recover/.test(pathname) ? `recover ${arrivals}` : who} /></Suspense>
           </main>
-          {!bare && <Footer slim={/^\/(workspace|bookings|wallet|notifications|saved|settings|connect|propose|briefs\/(new|yours|applied|.+\/apply))/.test(pathname)} />}
+          {!bare && <Footer slim={/^\/(workspace|campaigns|bookings|wallet|notifications|saved|settings|connect|propose|briefs\/(new|yours|applied|.+\/apply))/.test(pathname)} />}
         </div>
       </div>
       {data.site && data.me && data.termsAccepted === false && !/^\/(terms|privacy)\/?$/.test(pathname) && <TermsGate key={'gate' + who} site={data.site} />}
+      <LeaveGuard key={'leave' + who} />
       <Toasts />
     </>
   )
@@ -292,10 +316,11 @@ export function useTitle(title: string) {
 export function Page({ title, heading = title, intro, children, className = '', aside }: {
   title: string, heading?: ReactNode, intro?: ReactNode, children: ReactNode, className?: string, aside?: ReactNode
 }) {
+  const t = useT()
   useTitle(title)
   return (
     <div className={`page ${className}`}>
-      <div className="page-head"><div><h1>{heading}</h1>{intro && <p>{intro}</p>}</div>{aside}</div>
+      <div className="page-head"><div><h1>{typeof heading === 'string' ? t(heading) : heading}</h1>{intro && <p>{intro}</p>}</div>{aside}</div>
       {children}
     </div>
   )

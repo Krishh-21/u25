@@ -8,6 +8,7 @@ import './styles/public.css'
 import './styles/workspace.css'
 import './styles/connect.css'
 import './styles/member.css'
+import './styles/tools.css'
 import { App } from './App.tsx'
 
 const router = createBrowserRouter([{ path: '*', element: <App /> }])

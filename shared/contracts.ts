@@ -111,7 +111,11 @@ export type ProfileFields = {
   startingFee: number
   currency: Currency
 }
+/** Habits a member has shown. Only ever good news: a missing one is never mentioned or explained. */
+export const signalNames = ['replies', 'on-time', 'pays', 'again'] as const
+export type Signal = (typeof signalNames)[number]
 export type Profile = ProfileFields & {
+  signals?: Signal[]
   id: string
   role: Role
   handle: string // permanent, unique, URL-safe, generated from name
@@ -200,8 +204,51 @@ export type HistoryItem = {
   url?: string
   terms?: Terms
   stars?: number
+  sealed?: boolean // the other person's review, before both have written one or two weeks have passed
 }
+export type DraftNote = {
+  id: string
+  authorId: string
+  at: string
+  text: string
+  done: boolean
+  x?: number // percent across and down an image
+  y?: number
+  seconds?: number // into a video
+}
+export type Draft = {
+  id: string
+  authorId: string
+  title: string
+  image: string // one of image or url is always ''
+  url: string
+  createdAt: string
+  notes: DraftNote[]
+}
+export type DraftInput = Pick<Draft, 'title' | 'image' | 'url'>
+export type NoteInput = Pick<DraftNote, 'text' | 'x' | 'y' | 'seconds'>
+export type PostResult = {
+  id: string
+  url: string
+  views?: number // missing once figures read from YouTube have expired
+  likes?: number
+  comments?: number
+  savedAt: string
+  checked: boolean // read from YouTube, not typed in
+}
+export type ResultInput = { url: string; views: number; likes?: number; comments?: number }
+export type CampaignInput = {
+  name: string
+  currency: Currency
+  budget: number // major units, 0 for none
+  briefIds: string[]
+  collabIds: string[]
+}
+export type Campaign = CampaignInput & { id: string; createdAt: string }
 export type Collab = {
+  drafts?: Draft[]
+  results?: PostResult[]
+
   id: string
   senderId: string // original proposer
   recipientId: string // original addressee
@@ -232,7 +279,18 @@ export type Review = {
   text: string
   at: string
 }
-export type NoticeKind = 'project' | 'due' | 'call' | 'payment' | 'link' | 'check' | 'support' | 'closed'
+export type NoticeKind =
+  | 'project'
+  | 'due'
+  | 'call'
+  | 'payment'
+  | 'link'
+  | 'check'
+  | 'support'
+  | 'closed'
+  | 'draft'
+  | 'feedback'
+  | 'result'
 /** Worked out from the member's own records. Never carries message text, fees or anyone's contact details. */
 export type Notice = {
   id: string
@@ -248,11 +306,12 @@ export type Notice = {
   payment?: PaymentState
   provider?: SocialProvider
 }
-/** Offers, replies and messages are always on. */
-export type NoticePrefs = { calls: boolean; reminders: boolean }
+/** Offers, replies and messages are always on. `email` is present only where the site can send it. */
+export type NoticePrefs = { calls: boolean; reminders: boolean; email?: boolean }
 export type Snapshot = {
   notices?: Notice[] // signed-in member only, newest first
   noticePrefs?: NoticePrefs
+  campaigns?: Campaign[] // the signed-in brand's own
   social?: SocialOptions
   connections?: SocialConnection[]
   site?: LaunchSite
@@ -293,6 +352,7 @@ export type AccountExport = {
   briefs: Brief[]
   collabs: Collab[]
   saved: string[]
+  campaigns?: Campaign[]
   blocked: string[]
   reports: { profileId: string; collabId: string | null; reason: string; at: string }[]
   check?: ProfileCheck

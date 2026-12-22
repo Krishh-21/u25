@@ -18,7 +18,8 @@ function setup() {
   const key = randomBytes(32)
   const valid = vi.fn<YouTubeClient['valid']>().mockResolvedValue(true)
   const revoke = vi.fn<YouTubeClient['revoke']>().mockResolvedValue(undefined)
-  const youtube = { valid, revoke, authorize: vi.fn(), exchange: vi.fn() }
+  const figures = vi.fn<YouTubeClient['figures']>().mockResolvedValue({ views: 1200, likes: 90 })
+  const youtube = { valid, revoke, figures, authorize: vi.fn(), exchange: vi.fn() }
   const manager = grantManager(store, { youtube, key })
   const channel: Candidate = {
     provider: 'youtube',
@@ -145,4 +146,15 @@ it('bounds failed revocation of abandoned provisional consent even if a restart 
   advance(day + 600001)
   await restarted.tick()
   expect(store.all('SELECT id FROM social_grants')).toHaveLength(0)
+})
+
+it('reads figures only through the member’s own live connection', async () => {
+  const { manager, link, youtube, channel, grant, advance } = setup()
+  await expect(manager.figures('sample_tara', 'abcdefghijk')).rejects.toThrow(/Connect your YouTube/)
+  link()
+  await expect(manager.figures('sample_tara', 'abcdefghijk')).resolves.toEqual({ views: 1200, likes: 90 })
+  expect(youtube.figures).toHaveBeenCalledWith(grant.credential, channel.subject, 'abcdefghijk')
+  await expect(manager.figures('sample_kabir', 'abcdefghijk')).rejects.toThrow(/Connect your YouTube/)
+  advance(29 * day)
+  await expect(manager.figures('sample_tara', 'abcdefghijk')).rejects.toThrow(/Connect your YouTube/)
 })

@@ -10,8 +10,9 @@ import { paymentSchema } from '../payments/schema.ts'
 
 import { socialSchema } from '../social/schema.ts'
 import { noticeSchema } from '../market/notices.ts'
+import { toolSchema } from '../market/tools.ts'
 
-export const schemaVersion = 6
+export const schemaVersion = 7
 export const backupApplicationId = 0x46464231
 export const instanceSchema = 'CREATE TABLE IF NOT EXISTS instance (mode TEXT NOT NULL UNIQUE) STRICT'
 
@@ -39,7 +40,7 @@ export function openStore(path: string, demo?: boolean) {
     // Mail and throttling must not reveal account existence through changes to the public catalog.
     if (
       result.changes &&
-      !/^\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+(?:auth_limits|sessions|migration_proofs|email_challenges|mail_outbox|social_grants|social_claims)\b/i.test(
+      !/^\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+(?:auth_limits|sessions|migration_proofs|email_challenges|mail_outbox|social_grants|social_claims|alerts)\b/i.test(
         query,
       )
     )
@@ -93,7 +94,10 @@ export function openStore(path: string, demo?: boolean) {
       }
       if (version < 6) {
         db.exec(noticeSchema)
-        db.exec('PRAGMA user_version=6')
+      }
+      if (version < 7) {
+        db.exec(toolSchema)
+        db.exec('PRAGMA user_version=7')
       }
     })
   } catch (error) {

@@ -5,6 +5,10 @@ import { listBriefs } from './briefs.ts'
 import { inbox, other, reviews } from './history.ts'
 import { notices } from './notices.ts'
 import { contactRules } from './safety.ts'
+import { listCampaigns } from './campaigns.ts'
+import { draftsFor } from './drafts.ts'
+import { resultsFor } from './results.ts'
+import { currentSignals } from './signals.ts'
 import { sampleOptions } from '../sample/people.ts'
 import { checkedIds, trustDetails } from '../trust/index.ts'
 import { projectLinks } from '../social/links.ts'
@@ -33,13 +37,23 @@ export function snapshot(
   practice = demoEnabled || !!site?.rehearsal,
 ): Snapshot {
   const { blocked, hidden } = id ? contactRules(store, id) : { blocked: [], hidden: new Set<string>() }
-  const collabs = id ? inbox(store, id, hidden) : []
+  const drafts = id ? draftsFor(store, id) : undefined
+  const results = id ? resultsFor(store, id) : undefined
+  const collabs = id
+    ? inbox(store, id, hidden).map((c) => ({
+        ...c,
+        ...(drafts!.has(c.id) && { drafts: drafts!.get(c.id) }),
+        ...(results!.has(c.id) && { results: results!.get(c.id) }),
+      }))
+    : []
   const known = new Set([...blocked, ...collabs.map((item) => other(item, id!))])
   const people = listPeople(store).filter((p) => demoEnabled || !p.demo)
   if (site) {
     const checks = checkedIds(store)
     for (const person of people) if (checks.has(person.id)) person.checked = true
   }
+  const habits = currentSignals(store)
+  for (const person of people) if (habits.has(person.id)) person.signals = habits.get(person.id)
   const me = people.find((p) => p.id === id) ?? null
   const visible = new Set(people.filter((p) => p.published && !hidden.has(p.id)).map((p) => p.id))
   const profiles = people.flatMap((person) => {
@@ -64,6 +78,7 @@ export function snapshot(
     ...(me && notices(store, { me, collabs: work, briefs, connections, ...trust })),
     ...(site && { site }),
     ...(me && { connections }),
+    ...(me?.role === 'brand' && { campaigns: listCampaigns(store, me.id) }),
     ...(site &&
       id && {
         emailVerified: verified(store, id),

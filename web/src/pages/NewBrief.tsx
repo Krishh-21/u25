@@ -6,7 +6,7 @@ import type { BriefDraft } from '../../../shared/contracts.ts'
 import { Page } from '../components/layout.tsx'
 import { DealSheet, TermsForm } from '../components/terms.tsx'
 import { Upload } from '../components/Upload.tsx'
-import { Button, Chips, Form, Select, Switch, Text } from '../components/ui.tsx'
+import { Button, Chips, differs, Form, Select, sent, Switch, Text, UnsavedGuard } from '../components/ui.tsx'
 import { crafts, languages } from '../lib/discover.ts'
 import { indiaToday } from '../lib/format.ts'
 import { useData, useMe, useStore } from '../lib/store.tsx'
@@ -19,9 +19,10 @@ export default function NewBrief() {
   const { run } = useStore()
   const navigate = useNavigate()
   const [tried, setTried] = useState(false)
-  const [b, setB] = useState<BriefDraft>(() => ({
+  const [start] = useState<BriefDraft>(() => ({
     title: '', description: '', category: '', location: '', remote: false, languages: [], image: '', deadline: '', terms: blankTerms(me.currency),
   }))
+  const [b, setB] = useState(start)
   if (!me.published) return <PublishFirst next="/briefs/new" />
   const set = (part: Partial<BriefDraft>) => setB(old => ({ ...old, ...part }))
   const terms = termsProblems(b.terms, { notBefore: b.deadline })
@@ -42,11 +43,12 @@ export default function NewBrief() {
     }), 'Your brief is live')
     if (!result.ok) return result.message
     const made = result.data.briefs.find(x => x.ownerId === me.id && !known.has(x.id))
-    navigate(made ? `/briefs/${made.id}` : '/workspace')
+    navigate(made ? `/briefs/${made.id}` : '/workspace', sent)
     return null
   }
   return (
     <Page title="Post a brief" className="offer">
+      <UnsavedGuard when={differs(b, start)} title="Leave this brief?" body="It hasn’t been posted, and what you wrote will be lost." stay="Keep writing" />
       <div className="split">
         <Form onSubmit={submit}>
           {busy => (

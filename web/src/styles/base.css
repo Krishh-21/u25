@@ -17,11 +17,12 @@
   --gut: clamp(16px, 4vw, 56px);
   --head: 68px;
   --tabs: 0px;
+  --bar: 0px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--head) + 16px); }
+html { -webkit-text-size-adjust: 100%; scroll-padding: calc(var(--head) + 16px) 0 calc(var(--tabs) + var(--bar) + 16px); }
 body {
   margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.5 var(--text);
   -webkit-font-smoothing: antialiased; overflow-wrap: break-word;
@@ -161,6 +162,13 @@ svg.lucide { width: 1.25em; height: 1.25em; flex: none; }
 .dialog::backdrop { background: rgb(28 16 24 / 0.6); }
 .dialog-in { position: relative; display: grid; gap: 18px; padding: clamp(22px, 4vw, 36px); }
 .dialog h2 { padding-right: 48px; outline: none; }
+/* A long dialog keeps its main button in reach. Only a column lets a sticky row travel, since a grid holds it in its own cell. */
+.dialog:has(.dock) { scroll-padding-bottom: 104px; }
+.dialog-in:has(> .dock), .dialog-in form:has(> .dock) { display: flex; flex-direction: column; align-items: stretch; }
+.dialog .dock {
+  position: sticky; bottom: 0; z-index: 2; margin: 0 calc(clamp(22px, 4vw, 36px) * -1) calc(clamp(22px, 4vw, 36px) * -1);
+  padding: 14px clamp(22px, 4vw, 36px) calc(14px + env(safe-area-inset-bottom)); background: var(--white); border-top: 1px solid var(--line);
+}
 .dialog-x { position: absolute; top: 16px; right: 14px; }
 @media (prefers-reduced-motion: no-preference) {
   .dialog[open] { animation: rise 0.35s var(--ease); }
@@ -275,8 +283,8 @@ form > .btn { justify-self: start; }
 .foot.slim { padding-block: 22px; background: none; color: var(--ink); border-top: 1px solid var(--line); }
 .foot.slim .fine { margin-top: 6px; color: var(--ink-2); }
 .foot.slim a:hover { color: var(--rani-deep); }
-.foot-mark { margin: 24px 0 8px; }
-.foot-mark .wordmark { font-size: 34vw; line-height: 0.86; letter-spacing: -0.012em; display: block; margin-left: -0.03em; }
+.foot-mark { container-type: inline-size; margin: 24px 0 8px; }
+.foot-mark .wordmark { font-size: 36cqw; white-space: nowrap; line-height: 0.86; letter-spacing: -0.012em; display: block; margin-left: -0.03em; }
 .foot-mark i { color: var(--rani-lit); }
 .foot .fine { color: #cdbfc7; margin-top: 20px; }
 

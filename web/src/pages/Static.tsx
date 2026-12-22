@@ -29,6 +29,11 @@ export function HowItWorks() {
         {site && site.payments !== 'off' && <p>For some finished projects with a fee in rupees, the payer can use a page run by Razorpay instead of paying directly. Once that payment has started, pay directly only if it shows as expired or cancelled, so nobody pays twice. You’ll see what Razorpay says about that payment, separately from the maker’s own confirmation.</p>}
       </section>
       <section>
+        <h2>Reviews and good habits</h2>
+        <p>Once a project is finished, each of you can write a review. Neither of you can read the other’s until both are in. If only one is written, it opens after two weeks and reviews for that project close.</p>
+        <p>A profile can also show habits from finished work here, such as delivering on time or paying promptly. These only ever say something good. If a profile has none, that means nothing: the person may be new here.</p>
+      </section>
+      <section>
         <h2>Using someone’s work</h2>
         <p>Approval of the work covers only the usage written in the terms. Ask again before running it as an ad, editing it or keeping it up for longer. Get a yes from everyone who appears in it.</p>
       </section>

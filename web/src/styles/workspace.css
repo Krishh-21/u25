@@ -5,6 +5,13 @@
 .workspace-grid > * { display: grid; gap: 48px; min-width: 0; }
 .block-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 12px; }
 .block-head h2 { font-size: 1.625rem; }
+.first-steps li { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 68px; padding: 12px 0; border-top: 1px solid var(--line); }
+.first-steps small { display: block; color: var(--ink-2); font-size: 0.9375rem; }
+.first-steps .done { min-height: 52px; color: var(--ink-2); }
+.first-steps li:hover .cover { text-decoration: underline; }
+.step-mark { display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid var(--field); border-radius: 50%; }
+.done .step-mark { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.step-mark svg.lucide { width: 16px; height: 16px; }
 .block-head a { flex: none; font-weight: 550; font-size: 0.9375rem; }
 
 .collab-row { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
@@ -99,6 +106,7 @@
   position: sticky; bottom: var(--tabs); z-index: 10; display: flex; align-items: center; gap: 10px; margin: 0 calc(var(--gut) * -1); padding: 14px var(--gut);
   background: var(--paper); border-top: 1.5px solid var(--ink);
 }
+:root:has(.save-bar) { --bar: 78px; }
 .save-bar p { flex: 1; font-size: 0.9375rem; color: var(--ink-2); }
 .plain li { padding: 10px 0; justify-content: space-between; border-top: 1px solid var(--line); }
 .plain:empty { display: none; }
@@ -138,10 +146,19 @@
   .composer .row { align-items: start; }
   .editor section { grid-template-columns: minmax(0, 1fr); }
   .save-bar { flex-wrap: wrap; padding-block: 10px; }
+  :root:has(.save-bar) { --bar: 124px; }
   .save-bar p { flex: 1 0 100%; }
   .piece { grid-template-columns: minmax(0, 1fr); }
   .onboarding { grid-template-columns: minmax(0, 1fr); }
   .preview-card { display: none; }
+  /* The page has no tabs, so the step's own buttons take the bottom edge. */
+  .onboarding { padding-bottom: 24px; }
+  .onboarding form { display: flex; flex-direction: column; }
+  .onboarding .dock {
+    position: sticky; bottom: 0; z-index: 10; margin: 0 calc(var(--gut) * -1); padding: 10px var(--gut) calc(10px + env(safe-area-inset-bottom));
+    background: var(--paper); border-top: 1px solid var(--line);
+  }
+  :root:has(.onboarding .dock) { --bar: 74px; }
 }
 @media (max-width: 420px) {
   .collab-row { grid-template-columns: 44px minmax(0, 1fr); }

@@ -1,6 +1,8 @@
 import type { Collab } from '../../../shared/contracts.ts'
 import { feeOver, paymentOpen } from './checkout.ts'
 import { hasCash, hasPerk, indiaToday } from './format.ts'
+import { inEnglish } from './language.tsx'
+import type { Say } from './language.tsx'
 
 export type Bucket = 'you' | 'going' | 'waiting' | 'past'
 
@@ -30,7 +32,8 @@ export function perspective(c: Collab, meId: string) {
     perk: agreed && isMaker && hasPerk(mode) && !c.perkReceived,
     cancelRequest: steady,
     cancelAnswer: working && !!c.cancelBy && c.cancelBy !== meId,
-    review: live && c.stage === 'completed' && !c.history.some(h => h.action === 'review' && h.actorId === meId),
+    // Once theirs can be read, it is too late to write one back.
+    review: live && c.stage === 'completed' && !c.history.some(h => h.action === 'review' && (h.actorId === meId || !h.sealed)),
   }
   let bucket: Bucket = 'past'
   if (live && c.stage === 'pending') bucket = deciding ? 'you' : 'waiting'
@@ -45,25 +48,26 @@ export function perspective(c: Collab, meId: string) {
 export type Perspective = ReturnType<typeof perspective>
 
 /** A short state for lists, written from the reader's side. */
-export function statusLine(c: Collab, p: Perspective, other: string) {
-  if (c.closedByOperator) return 'Closed by support after review'
-  if (c.blocked) return 'Read-only'
-  if (p.can.cancelAnswer) return `${other} asked to cancel`
-  if (c.cancelBy) return `Waiting on ${other} to agree to cancel`
+export function statusLine(c: Collab, p: Perspective, other: string, t: Say = inEnglish) {
+  const them = (text: string) => t(text, { name: other })
+  if (c.closedByOperator) return t('Closed by support after review')
+  if (c.blocked) return t('Read-only')
+  if (p.can.cancelAnswer) return them('{name} asked to cancel')
+  if (c.cancelBy) return them('Waiting on {name} to agree to cancel')
   switch (c.stage) {
     case 'pending':
-      if (p.expired) return 'Due date has passed'
-      return p.can.decline ? 'Waiting for your answer' : `Waiting on ${other}`
+      if (p.expired) return t('Due date has passed')
+      return p.can.decline ? t('Waiting for your answer') : them('Waiting on {name}')
     case 'active':
-      if (p.gift) return p.isMaker ? 'Accepted, on its way to you' : `Accepted, yours to send`
-      return p.isMaker ? 'Your work is next' : `${other} is making it`
-    case 'submitted': return p.isMaker ? `${other} is reviewing your work` : 'Ready for your review'
+      if (p.gift) return p.isMaker ? t('Accepted, on its way to you') : t('Accepted, yours to send')
+      return p.isMaker ? t('Your work is next') : them('{name} is making it')
+    case 'submitted': return p.isMaker ? them('{name} is reviewing your work') : t('Ready for your review')
     case 'completed':
-      if (p.owed.cash) return 'Done, payment not confirmed'
-      if (p.owed.perk) return 'Done, perk not confirmed'
-      return 'Done'
-    case 'declined': return 'Declined'
-    case 'withdrawn': return 'Withdrawn'
-    case 'cancelled': return 'Cancelled together'
+      if (p.owed.cash) return t('Done, payment not confirmed')
+      if (p.owed.perk) return t('Done, perk not confirmed')
+      return t('Done')
+    case 'declined': return t('Declined')
+    case 'withdrawn': return t('Withdrawn')
+    case 'cancelled': return t('Cancelled together')
   }
 }

@@ -24,11 +24,6 @@ export default defineConfig({
               test: /node_modules[\\/](?:react|react-dom|scheduler|react-router|react-router-dom)[\\/]/,
               priority: 20,
             },
-            {
-              name: 'motion',
-              test: /node_modules[\\/](?:motion|framer-motion|motion-dom|motion-utils)[\\/]/,
-              priority: 10,
-            },
           ],
         },
       },

@@ -131,7 +131,8 @@ it('removes identity, media, saved references, sessions and case history while p
   act(member, id, { action: 'submit', url: page })
   act(partner, id, { action: 'complete' })
   act(member, id, { action: 'review', stars: 5, text: 'Great work.' })
-  expect(snapshot(db, undefined, false).reviews).toHaveLength(1)
+  act(partner, id, { action: 'review', stars: 4, text: 'Clear and quick.' })
+  expect(snapshot(db, undefined, false).reviews).toHaveLength(2)
   const brief = listing()
   save(db, member, partner, true)
   save(db, partner, member, true)
@@ -192,7 +193,7 @@ it('removes identity, media, saved references, sessions and case history while p
   expect(publicView.reviews).toEqual([])
   expect(publicView.profiles.map((p) => p.id)).toEqual([partner])
   expect(publicView.briefs).toEqual([])
-  expect(inbox(db, partner, new Set())[0].history).toHaveLength(5)
+  expect(inbox(db, partner, new Set())[0].history).toHaveLength(6)
   expect(snapshot(db, partner, false).collabs[0].blocked).toBe(true)
   expect(() => act(partner, id, { action: 'message', text: 'Is anyone there?' })).toThrow(/blocked/i)
   expect(() =>

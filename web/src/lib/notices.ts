@@ -22,8 +22,12 @@ export function describe(n: Notice, { me, profiles, briefs, collabs }: Known): N
     case 'project': {
       if (n.action === 'message') return { ...project, text: (n.count ?? 1) > 1 ? `${who} sent you ${n.count} messages` : `${who} sent you a message` }
       if (n.action === 'propose') return { ...project, text: c?.briefId && c.recipientId === me?.id ? `${who} applied to your call` : `${who} sent you an offer` }
+      if (n.action === 'review' && c?.history.some(h => h.sealed)) return { ...project, text: `${who} wrote a review. Write yours to read it` }
       return { ...project, text: `${who} ${(n.action && did[n.action]) ?? 'updated a project'}` }
     }
+    case 'draft': return { ...project, text: `${who} shared a draft` }
+    case 'feedback': return { ...project, text: (n.count ?? 1) > 1 ? `${who} left ${n.count} notes on a draft` : `${who} left a note on a draft` }
+    case 'result': return { ...project, text: `${who} added results` }
     case 'due': {
       const what = c?.terms.mode === 'gift' ? 'A gift you’re sending' : 'Your work'
       const when = n.inDays === 0 ? 'is due today' : n.inDays === 1 ? 'is due tomorrow' : (n.inDays ?? 0) < 0 ? 'is past its due date' : `is due in ${n.inDays} days`

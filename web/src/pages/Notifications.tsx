@@ -65,7 +65,8 @@ export default function Notifications() {
             <h2 id="prefs-title">What to tell you about</h2>
             <Switch label="Due date reminders" note="Two days before, on the day, and if it’s late." checked={noticePrefs.reminders} disabled={busy} onChange={reminders => void set({ reminders })} />
             <Switch label="New casting calls" note="When a creator’s craft matches the call." checked={noticePrefs.calls} disabled={busy} onChange={calls => void set({ calls })} />
-            <p className="hint">Offers, replies and messages always show here. You’ll see them while Featfolk is open.</p>
+            {noticePrefs.email !== undefined && <Switch label="Email me too" note="At most one every three hours. It only says something is waiting, never what." checked={noticePrefs.email} disabled={busy} onChange={email => void set({ email })} />}
+            <p className="hint">Offers, replies and messages always show here.{noticePrefs.email === undefined && ' You’ll see them while Featfolk is open.'}</p>
           </section>
         )}
       </div>

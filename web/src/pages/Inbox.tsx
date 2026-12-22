@@ -7,14 +7,17 @@ import { ActionDialog } from '../components/actions.tsx'
 import type { Open } from '../components/actions.tsx'
 import { useTitle } from '../components/layout.tsx'
 import { CollabRow, Face, nameOf, SampleNotice } from '../components/people.tsx'
+import { Drafts } from '../components/drafts.tsx'
 import { FeePayment, FeeRecord } from '../components/payment.tsx'
+import { Results } from '../components/results.tsx'
 import { Safety } from '../components/Safety.tsx'
 import { DealSheet, Disclosure } from '../components/terms.tsx'
-import { Button, Choice, Empty, Form, Text } from '../components/ui.tsx'
+import { Button, Choice, Empty, Form, Text, UnsavedGuard } from '../components/ui.tsx'
 import { feeOver } from '../lib/checkout.ts'
 import { perspective, statusLine } from '../lib/collab.ts'
 import type { Bucket, Perspective } from '../lib/collab.ts'
-import { ago, hasCash, moment, reward, safeUrl } from '../lib/format.ts'
+import { ago, day, hasCash, indiaToday, moment, reward, safeUrl } from '../lib/format.ts'
+import { useT } from '../lib/language.tsx'
 import { useData, useMe, useStore } from '../lib/store.tsx'
 import { Stars } from './Profile.tsx'
 
@@ -25,6 +28,7 @@ export default function InboxPage() {
   const me = useMe()
   const { collabs, profiles } = useData()
   const [query, setQuery] = useState('')
+  const t = useT()
   const chosen = collabs.find(c => c.id === id)
   const [picked, setPicked] = useState<'open' | 'past' | null>(null)
   const bucket = (c: Collab) => perspective(c, me.id).bucket
@@ -46,7 +50,7 @@ export default function InboxPage() {
   return (
     <div className={`inbox ${id ? 'with-thread' : ''}`}>
       <div className="inbox-list">
-        {id ? <h2>Messages</h2> : <h1>Messages</h1>}
+        {id ? <h2>{t('Messages')}</h2> : <h1>{t('Messages')}</h1>}
         {!id && (
           <label className="find">
             <span className="sr">Search messages</span><Search aria-hidden />
@@ -63,7 +67,7 @@ export default function InboxPage() {
           const rows = list.filter(c => bucket(c) === key)
           return rows.length > 0 && (
             <section key={key} aria-label={title}>
-              {(key !== 'past' || wanted) && <p className="group">{title}</p>}
+              {(key !== 'past' || wanted) && <p className="group">{t(title)}</p>}
               <ul>{rows.map(c => <CollabRow key={c.id} c={c} me={me} brief={!!id} current={c.id === id} />)}</ul>
             </section>
           )
@@ -102,6 +106,7 @@ function standing(c: Collab, view: Perspective, me: Profile, other: string) {
 }
 
 function Thread({ c, me }: { c: Collab, me: Profile }) {
+  const t = useT()
   const { profiles, briefs, site } = useData()
   const { run, act } = useStore()
   const [open, setOpen] = useState<Open | null>(null)
@@ -160,26 +165,29 @@ function Thread({ c, me }: { c: Collab, me: Profile }) {
       <div className="thread-body">
         <div className="thread-main">
           <section className={`move ${view.bucket}`} aria-label="Where things stand">
-            <h2>{statusLine(c, view, name)}</h2>
+            <h2>{statusLine(c, view, name, t)}</h2>
             {note && <p>{note}</p>}
             {site && frozen && <p>If you can’t settle it between you, report the project. {site.operator} can review it and close it.</p>}
             <div className="row">
               {can.cancelAnswer && <Button onClick={() => act(() => api.decide(c.id, { action: 'cancel-reject', version: c.version }))}>Keep going</Button>}
               {steps.map(([when, action, text, look]) => when && <Button key={action} look={look} onClick={() => setOpen(action)}>{text}</Button>)}
+              {c.stage === 'completed' && !c.blocked && other?.published && other.available && <Link to={`/propose/${other.handle}?again=${c.id}`} className="btn line">{t('Work together again')}</Link>}
               {site && frozen && other && <Safety p={other} collabId={c.id} inline />}
             </div>
           </section>
           {site && agreed && <FeePayment c={c} site={site} view={view} other={other} />}
+          <Drafts c={c} me={me} other={other} isMaker={view.isMaker} />
+          <Results c={c} isMaker={view.isMaker} />
           <section aria-label="History">
             <ol className="timeline">
-              {c.history.map((h, i) => <Event key={i} h={h} versions={versions} p={h.actorId === me.id ? me : other} mine={h.actorId === me.id} names={names} />)}
+              {c.history.map((h, i) => <Event key={i} h={h} versions={versions} waiting={h.action === 'review' && h.actorId === me.id && c.history.filter(x => x.action === 'review').length < 2} p={h.actorId === me.id ? me : other} mine={h.actorId === me.id} names={names} />)}
             </ol>
           </section>
           {can.message && <Composer c={c} me={me} other={other} />}
           {c.stage === 'pending' && !c.blocked && <p className="hint">Messages open once the terms are accepted.</p>}
         </div>
         <aside className="thread-terms">
-          <h2>{agreed ? 'What you agreed' : 'The offer'}</h2>
+          <h2>{t(agreed ? 'What you agreed' : 'The offer')}</h2>
           <DealSheet terms={c.terms} before={agreed ? undefined : versions.at(-2)?.terms} {...names} label={sheet} />
           {!site && receipts.length > 0 && <ul className="receipts">{receipts.map(text => <li key={text}>{text}</li>)}</ul>}
           {(c.stage === 'active' || c.stage === 'submitted') && !c.blocked && (
@@ -204,7 +212,11 @@ const verbs: Record<HistoryItem['action'], string> = {
   review: 'left a review',
 }
 
-function Event({ h, versions, mine, p, names }: {
+/** Two weeks after a review is written, it opens whether or not the other one is in. */
+const opens = (at: string) => indiaToday(Date.parse(at) + 14 * 86_400_000)
+
+function Event({ h, versions, mine, p, names, waiting }: {
+  waiting: boolean,
   h: HistoryItem, versions: HistoryItem[], mine: boolean, p: Profile | undefined, names: { maker: string, payer: string }
 }) {
   const url = safeUrl(h.url)
@@ -214,6 +226,8 @@ function Event({ h, versions, mine, p, names }: {
       <Face p={p} />
       <div>
         <p className="meta"><b>{mine ? 'You' : nameOf(p)}</b> {verbs[h.action]} <time dateTime={h.at} title={moment(h.at)}>{ago(h.at)}</time></p>
+        {h.sealed && <p className="hint">Write yours to read it. Otherwise it opens on {day(opens(h.at))}, and reviews close.</p>}
+        {waiting && opens(h.at) > indiaToday() && <p className="hint">Only you can see this until {names.maker === 'You' ? names.payer : names.maker} writes one too, or until {day(opens(h.at))}.</p>}
         {h.stars && <Stars n={h.stars} />}
         {h.text && <p className="said">{h.text}</p>}
         {url && <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="work-link">{url} <ArrowUpRight aria-hidden /></a>}
@@ -245,6 +259,7 @@ function Composer({ c, me, other }: { c: Collab, me: Profile, other: Profile | u
     <Form onSubmit={send} className="composer">
       {busy => (
         <>
+          <UnsavedGuard when={!!text.trim()} title="Leave without sending?" body="Your message hasn’t been sent." stay="Keep writing" />
           <Text label="Message" rows={2} max={1500} value={text} onChange={setText} error={tried && !text.trim() ? 'Write something first.' : undefined} />
           <div className="row"><SampleNotice people={[me, other]} /><Button type="submit" busy={busy}>Send</Button></div>
         </>

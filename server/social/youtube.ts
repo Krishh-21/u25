@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { Problem } from '../errors.ts'
-import type { Candidate, YouTubeClient } from './types.ts'
+import type { Candidate, VideoFigures, YouTubeClient } from './types.ts'
 
 type GoogleConfig = { clientId: string; clientSecret: string; redirectUri: string }
 
@@ -9,6 +9,7 @@ const scope = 'https://www.googleapis.com/auth/youtube.readonly'
 const tokenUrl = 'https://oauth2.googleapis.com/token'
 const revokeUrl = 'https://oauth2.googleapis.com/revoke'
 const channelsUrl = 'https://youtube.googleapis.com/youtube/v3/channels'
+const videosUrl = 'https://youtube.googleapis.com/youtube/v3/videos'
 const pageLimit = 4
 const byteLimit = 128 * 1024
 const deadline = () => AbortSignal.timeout(8000)
@@ -48,6 +49,28 @@ const snippet = z.object({
     .min(1)
     .max(200)
     .refine((value) => !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value)),
+})
+const tally = z
+  .string()
+  .regex(/^\d{1,16}$/)
+  .transform(Number)
+  .refine(Number.isSafeInteger)
+const videos = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string(),
+        snippet: z.object({ channelId: id }),
+        statistics: z.object({
+          viewCount: tally,
+          likeCount: tally.optional(),
+          commentCount: tally.optional(),
+        }),
+      }),
+    )
+    .max(1)
+    .optional(),
+  error: z.never().optional(),
 })
 const publicCount = z.object({
   hiddenSubscriberCount: z.literal(false),
@@ -232,6 +255,34 @@ export function youtubeClient({ clientId, clientSecret, redirectUri }: GoogleCon
       if (status !== 200) return unavailable()
       const channels = await owned(checked(token, data).access_token, false, signal)
       return channels.some((item) => item.id === channel)
+    },
+    async figures(credential, channel, video): Promise<VideoFigures | undefined> {
+      checked(id, channel)
+      const signal = deadline()
+      const renewed = await post(
+        tokenUrl,
+        { ...client, grant_type: 'refresh_token', refresh_token: checked(opaque, credential) },
+        signal,
+      )
+      if (renewed.status !== 200) return unavailable()
+      const params = new URLSearchParams({
+        part: 'snippet,statistics',
+        fields: 'items(id,snippet(channelId),statistics(viewCount,likeCount,commentCount))',
+        id: checked(z.string().regex(/^[\w-]{11}$/), video),
+      })
+      const { status, data } = await request(videosUrl + '?' + params, signal, {
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + checked(token, renewed.data).access_token },
+      })
+      if (status !== 200) return unavailable()
+      const found = checked(videos, data).items?.[0]
+      if (!found || found.id !== video || found.snippet.channelId !== channel) return undefined
+      const { viewCount, likeCount, commentCount } = found.statistics
+      return {
+        views: viewCount,
+        ...(likeCount !== undefined && { likes: likeCount }),
+        ...(commentCount !== undefined && { comments: commentCount }),
+      }
     },
     async revoke(credential) {
       const { status, data } = await post(revokeUrl, { token: checked(opaque, credential) }, deadline())

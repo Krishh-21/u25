@@ -7,6 +7,7 @@ import type { TrackRequest } from '../launch/health.ts'
 import { acquire } from '../launch/quota.ts'
 import { takeSlot } from '../people/mail.ts'
 import { oid } from '../people/profiles.ts'
+import { forgetFigures } from '../market/results.ts'
 import {
   attempts,
   asMessage,
@@ -280,10 +281,24 @@ export function socialService(store: Store, practice: boolean, services: SocialS
         const { id } = byId.parse(req.body)
         const provider = store.transaction(() => disconnect(store, signedIn(req), id))
         flows.clear(actor, provider)
+        forgetFigures(store)
         if (provider === 'youtube') await grants.tick()
         answer(res, signedIn(req))
       }),
     )
+  }
+
+  /** Reads public figures for a video on the member's own connected channel. */
+  async function figures(person: string, video: string) {
+    check(
+      takeSlot(store, 'social-figures:' + person, 20, 600000),
+      'Please wait before checking again.',
+      429,
+      'RATE_LIMIT',
+    )
+    const found = await capacity(() => grants.figures(person, video))
+    check(found, 'That video isn’t on your connected channel, or isn’t public.', 409, 'SOCIAL_CONFLICT')
+    return found
   }
 
   const closed = (id: string) => {
@@ -297,6 +312,7 @@ export function socialService(store: Store, practice: boolean, services: SocialS
       running = (async () => {
         flows.sweep(true)
         expireLinks(store)
+        forgetFigures(store)
         store.run('DELETE FROM social_deletions WHERE expires<=?', Date.now())
         await grants.tick()
       })()
@@ -316,6 +332,7 @@ export function socialService(store: Store, practice: boolean, services: SocialS
     register,
     options,
     practising,
+    figures,
     closed,
     worker,
     callbacks: (app: Express, origin?: string) => socialCallbacks(app, store, flows, services, origin),

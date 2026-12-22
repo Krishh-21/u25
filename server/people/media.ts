@@ -4,6 +4,7 @@ import type { Store } from '../db/store.ts'
 import { identifier, now } from '../db/store.ts'
 import { check, missing, Problem } from '../errors.ts'
 import { person } from './profiles.ts'
+import { mayViewDraft } from '../market/drafts.ts'
 
 const formats = ['jpeg', 'png', 'webp']
 export async function normalizeImage(req: Request) {
@@ -33,6 +34,22 @@ export async function normalizeImage(req: Request) {
   }
 }
 
+const kept = new Map<string, Promise<Buffer>>()
+/** A copy for phones and thumbnails. Made once per photo, which never changes, after the caller has checked access. */
+export function smallImage(id: string, image: Buffer) {
+  const ready =
+    kept.get(id) ??
+    sharp(image)
+      .resize(720, 720, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 74 })
+      .toBuffer()
+      .catch(() => image)
+  kept.delete(id)
+  kept.set(id, ready)
+  if (kept.size > 200) kept.delete(kept.keys().next().value!)
+  return ready
+}
+
 export function putImage(store: Store, owner: string, image: Buffer) {
   const total = store.one<{ total: number }>(
     'SELECT COALESCE(SUM(length(image)),0) total FROM media WHERE owner=?',
@@ -60,7 +77,7 @@ export function fetchImage(store: Store, id: string, requester?: string) {
       (owner.avatar === url ||
         owner.portfolio.some((work) => work.image === url) ||
         store.one("SELECT id FROM briefs WHERE owner=? AND json_extract(body,'$.image')=?", owner.id, url))
-    missing(used, 'Photo')
+    missing(used || mayViewDraft(store, requester, url), 'Photo')
   }
   const result = store.one<{ image: Uint8Array }>('SELECT image FROM media WHERE id=?', id)!
   return Buffer.from(result.image)

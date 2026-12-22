@@ -165,7 +165,7 @@ export function Directory({ role }: { role: Role }) {
         note={creator && amount(get('maxfee')) !== null ? rateNote : undefined}
       />
       {found.length
-        ? <ul className="tiles" aria-label={title}>{found.map(p => <PersonTile key={p.id} p={p} />)}</ul>
+        ? <ul className="tiles" aria-label={title}>{found.map((p, i) => <PersonTile key={p.id} p={p} eager={i < 2} />)}</ul>
         : (
           <Empty title={everyone.length ? 'No one matches all of that' : `No ${title.toLowerCase()} have published yet`}>
             {everyone.length

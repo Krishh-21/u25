@@ -9,7 +9,7 @@ import { useStore } from '../lib/store.tsx'
 import { cleanTerms, termsProblems } from '../lib/terms.ts'
 import { nameOf, SampleNotice } from './people.tsx'
 import { DealSheet, Disclosure, TermsForm } from './terms.tsx'
-import { Button, Dialog, Form, Text } from './ui.tsx'
+import { Button, Dialog, differs, Form, Text } from './ui.tsx'
 
 export type Open = Exclude<Action, 'message' | 'cancel-reject'>
 type Step = Exclude<Open, 'accept' | 'counter' | 'review'>
@@ -85,7 +85,7 @@ function StepDialog({ action, c, other, onClose }: Props & { action: Step }) {
     return null
   }
   return (
-    <Dialog title={words.title} onClose={onClose}>
+    <Dialog title={words.title} onClose={onClose} unsaved={!!(note || url.trim())}>
       <p>{words.body}</p>
       <Form onSubmit={submit}>
         {busy => (
@@ -130,7 +130,7 @@ function AcceptDialog({ c, me, other, onClose }: Props) {
       {terms.mode !== 'unpaid' && (terms.posting || terms.mode === 'gift') && <Disclosure />}
       <p className="hint">Payment and perks are between the two of you. Featfolk doesn’t hold or guarantee them.</p>
       <SampleNotice people={[me, other]} />
-      <Form onSubmit={accept}>{busy => <Button type="submit" look="accent" busy={busy}>Accept these terms</Button>}</Form>
+      <Form onSubmit={accept} className="dock">{busy => <Button type="submit" look="accent" busy={busy}>Accept these terms</Button>}</Form>
     </Dialog>
   )
 }
@@ -138,7 +138,8 @@ function AcceptDialog({ c, me, other, onClose }: Props) {
 function CounterDialog({ c, me, other, onClose }: Props) {
   const decide = useDecide(c)
   const [opened] = useState(c.version)
-  const [terms, setTerms] = useState(c.terms)
+  const [start] = useState(c.terms)
+  const [terms, setTerms] = useState(start)
   const [text, setText] = useState('')
   const [tried, setTried] = useState(false)
   const { can } = perspective(c, me.id)
@@ -153,7 +154,7 @@ function CounterDialog({ c, me, other, onClose }: Props) {
     return null
   }
   return (
-    <Dialog title="Counter with new terms" onClose={onClose} className="roomy">
+    <Dialog title="Counter with new terms" onClose={onClose} className="roomy" unsaved={!!text.trim() || differs(terms, start)}>
       {c.version !== opened && (
         <p className="note" role="alert">
           {can.counter
@@ -167,7 +168,7 @@ function CounterDialog({ c, me, other, onClose }: Props) {
             <TermsForm value={terms} onChange={setTerms} problems={tried ? problems : {}} modes={modes} {...sides(c, me, other)} />
             <Text label="Why the change?" rows={3} max={1500} value={text} onChange={setText} error={tried ? textError : undefined} />
             <SampleNotice people={[me, other]} />
-            <Button type="submit" look="accent" busy={busy} disabled={!can.counter}>Send counter</Button>
+            <div className="dock"><Button type="submit" look="accent" busy={busy} disabled={!can.counter}>Send counter</Button></div>
           </>
         )}
       </Form>
@@ -185,14 +186,14 @@ function ReviewDialog({ c, other, onClose }: Props) {
   const submit = async () => {
     setTried(true)
     if (!stars || textError) return false as const
-    const result = await decide({ action: 'review', stars, text: text.trim() }, 'Review published')
+    const result = await decide({ action: 'review', stars, text: text.trim() }, 'Review sent')
     if (!result.ok) return result.message
     onClose()
     return null
   }
   return (
-    <Dialog title={`Review ${other?.name ?? 'your collaborator'}`} onClose={onClose}>
-      <p>This appears on their public profile with your name. The terms and messages stay private.</p>
+    <Dialog title={`Review ${other?.name ?? 'your collaborator'}`} onClose={onClose} unsaved={!!(stars || text.trim())}>
+      <p>You’ll both see each other’s review once you’ve each written one, or in two weeks. It then appears on their public profile with your name. The terms and messages stay private.</p>
       <Form onSubmit={submit}>
         {busy => (
           <>
@@ -212,7 +213,7 @@ function ReviewDialog({ c, other, onClose }: Props) {
               {unrated && <p className="error" id="stars-error">Choose a rating.</p>}
             </fieldset>
             <Text label="How was it to work together?" rows={4} max={600} value={text} onChange={setText} error={tried ? textError : undefined} />
-            <Button type="submit" look="accent" busy={busy}>Publish review</Button>
+            <Button type="submit" look="accent" busy={busy}>Send review</Button>
           </>
         )}
       </Form>

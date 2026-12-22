@@ -8,9 +8,11 @@ import { check } from '../errors.ts'
 type Notice = 'password' | 'recovery' | 'closed'
 export type Delivery = {
   id: string
-  kind: EmailRequest['purpose'] | Notice
+  kind: EmailRequest['purpose'] | Notice | 'alert'
   email: string
   code?: string
+  count?: number // for 'alert': how many things are waiting
+  link?: string
 }
 export type Mailer = { key: Buffer; send: (delivery: Delivery) => Promise<void> }
 export const emailAddress = z.string().trim().max(254).toLowerCase().pipe(z.email())
@@ -219,15 +221,23 @@ export function resend(config: {
     password: 'Your password changed',
     recovery: 'A new recovery code was created',
     closed: 'Your account was closed',
+    alert: 'Something is waiting for you',
   }
-  return async ({ id, email, kind, code }) => {
+  return async ({ id, email, kind, code, count = 1, link }) => {
     const subject = subjects[kind]
-    const text = code
-      ? subject +
-        ' on Featfolk with this one-time code.\n\n' +
-        code +
-        '\n\nIt expires in 10 minutes. Never share the code. If you did not request it, ignore this message.'
-      : subject + ' on Featfolk. If this was unexpected, contact ' + config.supportEmail + ' immediately.'
+    const text =
+      kind === 'alert'
+        ? 'You have ' +
+          (count === 1 ? '1 new notification' : count + ' new notifications') +
+          ' on Featfolk.\n\n' +
+          (link ? link + '\n\n' : '') +
+          'You asked for these emails. Turn them off any time on the Notifications page.'
+        : code
+          ? subject +
+            ' on Featfolk with this one-time code.\n\n' +
+            code +
+            '\n\nIt expires in 10 minutes. Never share the code. If you did not request it, ignore this message.'
+          : subject + ' on Featfolk. If this was unexpected, contact ' + config.supportEmail + ' immediately.'
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       redirect: 'error',

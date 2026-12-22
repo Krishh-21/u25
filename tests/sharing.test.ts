@@ -21,6 +21,14 @@ it('generates safe, public-only metadata for a profile, a work sample and an opp
     const profile = await page('/p/tara')
     expect(profile.text).toContain('property="og:title" content="Tara Mehta')
     expect(profile.text).toContain('/media/tara.webp')
+    const photo = (name: string) => `rel="preload" as="image" fetchpriority="high" href="/media/${name}.webp"`
+    expect(profile.text).toContain(photo('tara'))
+    for (const route of ['/', '/creators']) {
+      const front = (await page(route)).text
+      expect(front.match(/as="image"/g)).toHaveLength(2)
+      expect(front).toContain(photo('tara'))
+    }
+    expect((await page('/settings')).text).not.toContain('as="image"')
     const sample = await page('/p/tara/work/1')
     expect(sample.text).toContain('Above the city')
     expect(sample.text).toContain('/media/rooftop.webp')

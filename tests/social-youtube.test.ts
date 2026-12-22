@@ -364,3 +364,46 @@ describe('Credential disposal and transport boundaries', () => {
     expect(request).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('figures for a posted video', () => {
+  const video = 'abc-DEF_123'
+  const posted = (over: object = {}) => ({
+    items: [
+      { id: video, snippet: { channelId: id }, statistics: { viewCount: '5400', likeCount: '310' }, ...over },
+    ],
+  })
+  it('asks only for public counts and accepts only the connected channel', async () => {
+    reply(token)
+    reply(posted())
+    await expect(client.figures(credential, id, video)).resolves.toEqual({ views: 5400, likes: 310 })
+    const { url, headers } = call(1)
+    expect(url.origin + url.pathname).toBe('https://youtube.googleapis.com/youtube/v3/videos')
+    expect(url.searchParams.get('id')).toBe(video)
+    expect(headers.get('Authorization')).toBe('Bearer ' + access)
+    expect(url.href).not.toContain(access)
+    for (const answer of [
+      posted({ snippet: { channelId: secondId } }),
+      posted({ id: 'zzzzzzzzzzz' }),
+      { items: [] },
+      {},
+    ]) {
+      reply(token)
+      reply(answer)
+      await expect(client.figures(credential, id, video)).resolves.toBeUndefined()
+    }
+  })
+  it('never turns a failed or odd reply into a number', async () => {
+    reply({ error: 'invalid_grant' }, 400)
+    await expect(client.figures(credential, id, video)).rejects.toMatchObject(unavailable)
+    for (const [body, status] of [
+      [posted({ statistics: { viewCount: '-4' } }), 200],
+      [posted({ statistics: {} }), 200],
+      [{ error: {} }, 401],
+    ] as const) {
+      reply(token)
+      reply(body, status)
+      await expect(client.figures(credential, id, video)).rejects.toMatchObject(unavailable)
+    }
+    await expect(client.figures(credential, id, '../channels')).rejects.toMatchObject(unavailable)
+  })
+})

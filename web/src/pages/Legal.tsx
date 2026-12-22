@@ -122,6 +122,7 @@ export function Privacy() {
         <dl>
           <div><dt>Account</dt><dd>Email, a scrambled form of your password, role, and when you confirmed your email and accepted each version of the terms. Used to let you in and keep others out.</dd></div>
           <div><dt>Profile and projects</dt><dd>What you type and upload, and the history of each agreement. Used to show your work and keep a shared record.</dd></div>
+          <div><dt>Working together</dt><dd>Drafts, notes on them, results you add, and a brand’s own campaigns. Drafts, notes and results are seen only by the two people on the project. Campaigns are seen only by the brand. Dates from finished projects are used to show good habits on a profile.</dd></div>
           <div><dt>Safety and support</dt><dd>Reports, cases, answers and profile checks. Used to help and to keep people safe.</dd></div>
           <div><dt>Technical details</dt><dd>Limited request details, such as a network address, used to stop abuse and fix faults.</dd></div>
           {social && <div><dt>Linked accounts</dt><dd>For each one, the platform’s ID for it, its name and address, any audience count, how and when you checked it, and whether it’s shown. For YouTube, also an encrypted access token and private matching tags. Used to show the link you asked for, keep it current and stop two members linking the same account.</dd></div>}
@@ -140,6 +141,7 @@ export function Privacy() {
               <dd>Linking YouTube uses YouTube API Services with read-only access. We read the IDs, names and public subscriber counts of the channels you manage. We can’t upload, edit or delete anything. The <Outside href={googleLinks.privacy}>Google Privacy Policy</Outside> explains how Google handles your data.</dd>
             </div>
             <div><dt>Checking YouTube</dt><dd>We keep an encrypted access token on the server. We use it to check your chosen channel when you confirm it, then once a day, and before a hidden link goes on your profile. If you no longer manage the channel, the link is deleted.</dd></div>
+            <div><dt>Video figures</dt><dd>When you ask us to read a post’s results from YouTube, we check that the video is on your linked channel and read its view, like and comment counts. Only you and the person on that project see them. We delete them after 28 days, or when you disconnect the channel.</dd></div>
             <div><dt>Channels you don’t pick</dt><dd>We drop their names and counts after the check. We keep a private matching tag for each channel Google listed until our Google access is removed. It can’t be read back as a channel. It only stops two permissions from covering the same one.</dd></div>
             <div>
               <dt>Ending Google access</dt>

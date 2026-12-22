@@ -200,11 +200,11 @@ describe('the work', () => {
     const { user } = thread(cafe, { stage: 'completed' })
     await user.click(await screen.findByRole('button', { name: 'Leave a review' }))
     const dialog = await screen.findByRole('dialog', { name: /Review Mira/ })
-    await user.click(within(dialog).getByRole('button', { name: 'Publish review' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Send review' }))
     expect(within(dialog).getByText('Choose a rating.')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('radio', { name: '4 stars' }))
     await user.type(within(dialog).getByLabelText('How was it to work together?'), 'Sharp and kind')
-    await user.click(within(dialog).getByRole('button', { name: 'Publish review' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Send review' }))
     await waitFor(() => expect(sent()).toEqual([{ action: 'review', version: 1, stars: 4, text: 'Sharp and kind' }]))
   })
   it('shows a blocked project as a record', async () => {

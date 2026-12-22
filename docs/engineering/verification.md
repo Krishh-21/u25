@@ -4,6 +4,60 @@
 
 The [project workflow](ecc.md) follows the pinned ECC guides. Claude implemented the React interface and component tests. Codex implemented the server, shared contract, storage, media, operations and independent browser checks. The [production plan](../production.plan.md) and [contract](../production.contract.md) define the scope.
 
+## 2.4.0 · Unsent text, phone buttons, first steps and faster photos
+
+Checked locally on 23 December 2026.
+
+| Check | Observed result |
+| --- | --- |
+| Build, types, lint, formatting, release rehearsal, directory test | Passed. |
+| Vitest and V8 coverage | **952 passed** in 70 files. 96.29% statements, 93.25% branches, 96.04% functions, 97.67% lines. |
+| Browser journeys | **45 passed** in each of Chromium, Firefox and WebKit. The WebKit test browser on Windows draws the record crate without perspective, so its depth is unchecked in Safari. After the crate was enlarged, only the four landing-page journeys were run again, and passed in all three. |
+| The six fixes | [The journeys](../../tests/e2e/polish.spec.ts) cover leaving, logging out and Escape with text typed, buttons in reach at 390 CSS pixels, setup through to the first steps, the order of a brief, and keyboard focus on four pages. |
+
+Time until the largest photo, at 1.6 Mbps, 150 ms delay and a processor slowed four times:
+
+| Page | 2.3.0 | 2.4.0 |
+| --- | --- | --- |
+| Landing | 4.3 s | 2.4 to 2.6 s |
+| Creators | 4.6 s | 2.3 to 2.7 s |
+| Profile | 4.0 s | 2.1 to 2.2 s |
+
+The aim was 2.5 s, so landing and creators are at the edge of it. The first paint moved from about 1.65 s to about 2.2 s on those two pages, because photos now share the connection with the code.
+
+**Not verified:** a real phone on a real network, and Safari itself. Unsent text is protected by a warning. It is not stored.
+
+## 2.3.0 · Campaigns, drafts, results and Hindi
+
+Checked locally on 23 December 2026.
+
+| Check | Observed result |
+| --- | --- |
+| Build, types, lint, formatting | Passed. |
+| Vitest and V8 coverage | **927 passed** in 66 files. 96.27% statements, 93.09% branches, 96.05% functions, 97.68% lines. |
+| Browser journeys | **37 passed** in each of Chromium, Firefox and WebKit, without retries. |
+| Release rehearsal, directory test | Passed. |
+| New screens | [The journeys](../../tests/e2e/teamwork.spec.ts) run a campaign from applicants to post figures with two members, check the layouts from 320 to 1440 CSS pixels with axe, and open an offer in Hindi. |
+
+**Not verified:** the Hindi has not been read by a native speaker, no real YouTube channel supplied post figures, and no real alert email was sent. Payments are not held by Featfolk and WhatsApp alerts are not built.
+
+Screenshots showed that the large footer name broke onto a second line for signed-in members. It was sized to the window and ignored the side menu added in 2.2.0. It now follows its own space, and a journey checks it.
+
+## 2.2.0 · Bookings, wallet, notifications and casting calls
+
+Checked locally on 22 December 2026. Google and Instagram replies were simulated here too.
+
+| Check | Observed result |
+| --- | --- |
+| Build, types, lint, formatting, release rehearsal, directory test | Passed. |
+| Vitest and V8 coverage | **886 passed** in 64 files. 96.26% statements, 93.14% branches, 96.28% functions, 97.74% lines. |
+| Browser journeys | **35 passed** in each of Chromium, Firefox and WebKit, without retries. |
+| Member sections | [The journeys](../../tests/e2e/member-tools.spec.ts) follow an accepted offer into both members' bookings, wallet and notifications, and check the pages from 320 to 1440 CSS pixels. |
+
+An earlier full run found two faults. With reduced motion on, a resize could leave the header 28 px too wide for a moment, because the rule gave every property a 0.01 ms transition. Transitions are now off in that mode.
+
+One WebKit journey also stayed on Messages after Bookings and Wallet were clicked. It did not recur in 32 repeats of the journey, so **the cause is not confirmed**. A slow first download of the page code would look the same, so the menu pages now load shortly after sign-in. A test opens Bookings and Wallet with further downloads blocked.
+
 ## 2.1.0 · Instagram and YouTube connections
 
 Checked locally on 22 December 2026, after the 2.0.0 checks below. **No real Google or Meta account was contacted.** Provider replies were simulated, so the first live sign-in still has to be tried with the owner's keys. See [social setup](social.md).

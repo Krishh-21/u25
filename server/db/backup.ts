@@ -10,6 +10,7 @@ import {
 import { dirname, join } from 'node:path'
 import { backup, DatabaseSync } from 'node:sqlite'
 import { noticeSchema } from '../market/notices.ts'
+import { toolSchema } from '../market/tools.ts'
 import { socialSchema } from '../social/schema.ts'
 import { paymentSchema } from '../payments/schema.ts'
 import { trustSchema } from '../trust/schema.ts'
@@ -36,6 +37,7 @@ const migrations = [
   securitySchema + trustSchema + paymentSchema,
   socialSchema,
   noticeSchema,
+  toolSchema,
 ]
 type Operation = 'backup' | 'restore'
 

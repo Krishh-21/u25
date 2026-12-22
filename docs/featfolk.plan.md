@@ -35,7 +35,7 @@ The follow-up [production release plan](production.plan.md) extends this pilot. 
 
 ## Interface and motion
 
-The public experience is a photographic creator directory with a confident editorial landing page. Pair warm light surfaces with ink typography, a high-contrast accent, a distinctive “feat.” credit treatment and real work samples. The first screen should make browsing and joining obvious. Keep the workspace calmer, with limits and next actions next to the fields they affect. Use short profile reveals, selection feedback and purposeful transitions. No autoplay wall, fake counters or invented testimonials. Provide static equivalents. Test at 360, 390, 768 and 1440 CSS pixels.
+The public experience is a photographic creator directory with a confident editorial landing page. Pair warm light surfaces with ink typography, a high-contrast accent, a distinctive “feat.” credit treatment and real work samples. The first screen should make browsing and joining obvious. Keep the workspace calmer, with limits and next actions next to the fields they affect. Use short profile reveals, selection feedback and purposeful transitions. The record crate on the landing page turns by itself, at the owner's request, and can be stopped. No other autoplay wall, fake counters or invented testimonials. Provide static equivalents. Test at 360, 390, 768 and 1440 CSS pixels.
 
 ## Implementation and scope
 

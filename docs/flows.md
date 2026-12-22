@@ -4,10 +4,16 @@
 
 From Settings or the workspace, either role can open the [social connection flow](social.plan.md). The account holder sends a specific Instagram message or authorizes Instagram or YouTube. After provider evidence is checked, the member chooses the account, decides whether to show it on a public profile and confirms. This does not publish a draft or activate a payout. Only the member can change visibility or disconnect. See the [client contract](social.contract.md).
 
+The front page has a crate of up to eight portfolio pieces, with a different craft on each tab first. It is left out when there are fewer than three pieces. A record behind comes to the front when picked, and the front one opens the work. The crate moves on every four seconds, or twelve after someone picks. A button stops it. It also waits off screen, during keyboard use and while a mouse moves over it, and never moves on its own for visitors who prefer reduced motion.
+
+The front page shows five example offers in turn, about five seconds each and longer after someone picks one. A button stops them. They also wait while the example is being read or is off screen, and never move on their own for visitors who prefer reduced motion.
+
 ## Move around as a member
 
 Both roles share seven sections: **Home**, **Discover**, **Casting calls**, **Bookings**, **Messages**, **Wallet** and **Profile**. A side menu holds them on wide screens. Phones and tablets show the first five as tabs and keep Wallet and Profile in the menu.
 
+- **Home** shows a published member with no projects yet a short list of first steps: a photo, a piece of work or a first brief, a channel where linking is available, and a call or a creator to approach. Nothing on it is required, and it leaves once the first offer exists.
+- **Unsent text** is never dropped silently. Leaving a brief, offer, application, setup step, message, note or report asks first. So do closing a dialog that holds text and logging out. This is a warning, not a saved draft: leaving anyway, or a crash, still loses the text.
 - **Casting calls** lists open briefs, the member's own calls with applicant counts, and a creator's applications.
 - **Bookings** starts when both people accept. It groups work by due date and never lists an open offer as booked. Submitted work is not late.
 - **Messages** keeps offers and conversations together. Free chat still opens only after acceptance.
@@ -66,6 +72,16 @@ Every proposal decision checks membership, authority and the current version. Ne
 | Project cannot proceed | Either side can request cancellation | Partner agrees or rejects, preserving an audit record |
 | Unwanted contact | Report saves a private record, block stops new contact in both directions | Keep the agreement history visible, offer unblock |
 | Profile is hidden or a link is invalid | Reveal no unrelated private data | Offer a path back to discovery |
+
+## Run a campaign
+
+1. A brand opens **Casting calls**, then **Campaigns**, and groups its briefs and projects under one planning budget.
+2. A brief lists its applicants with filters, a side-by-side view and one answer for several people. **Creators who fit** gives reasons taken from public profiles, never a score.
+3. During the work, the maker can share a draft. Either person can point at the photo or name a time in the video, and mark a note as sorted.
+4. After delivery, the maker can add post figures. The campaign adds them up.
+5. Each person writes a review without seeing the other one. **Work together again** starts a new offer from the last terms with an empty date.
+
+Members can switch the menu, offers and project steps to Hindi in **Settings**. Text written by members is never translated.
 
 ## A complete example
 
