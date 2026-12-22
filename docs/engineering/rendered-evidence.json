@@ -1,0 +1,147 @@
+{
+  "contract": "../featfolk.plan.md, Interface and motion. Public discovery and private decision flows in ../flows.md. Inspected on a local, isolated build.",
+  "targetViewports": [
+    "320x800",
+    "360x800",
+    "390x844",
+    "768x1024",
+    "1366x768",
+    "1440x900"
+  ],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "The WCAG 2.0 and 2.1 A/AA automated checks passed on public pages and the signed-in narrow-screen route set. Keyboard shuffle, arrow navigation, Escape, focus return and reduced-motion paths were exercised. An expert accessibility audit remains a separate launch step."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Playwright checks both actions at seven viewport sizes and measures document width on public and private routes. Five landing captures show the media, names and links. The partial profile uses long text at 360px. The 320px recovery capture shows both recovery methods and the guest menu. The rehearsal captures use the same public settings as the local rehearsal command."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "pass",
+      "evidence": "While the state request is held, the initial view displays the wordmark and a loading indicator with a status announcement."
+    },
+    "empty": {
+      "status": "pass",
+      "evidence": "With demo disabled, the empty installation reports zero creators, invites a first registration and invents no results."
+    },
+    "error": {
+      "status": "pass",
+      "evidence": "The interrupted state request shows an alert and a Try again button. Activating it successfully restores the creator list."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "A public member without an avatar or work samples gets an initial tile. A long identity and city name wrap within the screen."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "The brand sees an applicant, open brief, waiting offer, private shortlist and actions for adding a brief or finding creators. The action row and offer terms show the proposed fee, outfits, payment timing, rights, required posts, revision count and date."
+    },
+    "permission": {
+      "status": "pass",
+      "evidence": "A signed-out visit to the inbox leads to role selection. The URL preserves the destination. No conversation appears."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "1440x900",
+      "artifact": "screens/new-site.png",
+      "observation": "The local rehearsal labels itself. With no published creators the landing page shows an unnamed pair of photographs and both discovery and signup actions."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "screens/signup.png",
+      "observation": "Verified creator signup begins with an email request. The screen contains no real address, code or password."
+    },
+    {
+      "viewport": "320x800",
+      "artifact": "screens/recovery.png",
+      "observation": "On a narrow phone the brand recovery form offers a choice of email or previously saved code. The menu stays inside the screen."
+    },
+    {
+      "viewport": "768x1024",
+      "artifact": "screens/support.png",
+      "observation": "On a tablet, visitors can see a public support route. Access to private cases requires a login."
+    },
+    {
+      "viewport": "360x800",
+      "artifact": "screens/home-360.png",
+      "observation": "The menu fits alongside Join. The left portrait location wraps naturally and both actions remain within the viewport."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "screens/home-390.png",
+      "observation": "The two-line display title, portrait pair, names, short explanation and both links all fit before the next section."
+    },
+    {
+      "viewport": "768x1024",
+      "artifact": "screens/home-768.png",
+      "observation": "The tablet layout stacks type and photography. The central shuffle button clears the captions and the calls to action are on screen."
+    },
+    {
+      "viewport": "1366x768",
+      "artifact": "screens/home-1366.png",
+      "observation": "The shorter desktop layout leaves a gap between the y and the pink f. Names and both actions remain visible."
+    },
+    {
+      "viewport": "1440x900",
+      "artifact": "screens/home-1440.png",
+      "observation": "On a wider screen the split composition keeps text, shuffle and both portrait captions legible."
+    },
+    {
+      "viewport": "768x1024",
+      "artifact": "screens/directory.png",
+      "observation": "The tablet grid fits four selectors across the first row, with budget and availability below. Two columns of work cards retain visible save buttons and starting prices."
+    },
+    {
+      "viewport": "1366x768",
+      "artifact": "screens/portfolio.png",
+      "observation": "The portrait, creator name, pitch, bookmark, share link and fictional profile label are visible together."
+    },
+    {
+      "viewport": "1440x900",
+      "artifact": "screens/briefs.png",
+      "observation": "The listing keeps the offer and deadline separate from the title and client. Fee, perk and mixed rows are distinct."
+    },
+    {
+      "viewport": "1366x768",
+      "artifact": "screens/brand.png",
+      "observation": "The brand sees an applicant, open brief, waiting offer, private shortlist and actions for adding a brief or finding creators."
+    },
+    {
+      "viewport": "1440x900",
+      "artifact": "screens/negotiation.png",
+      "observation": "The action row and offer terms show the proposed fee, outfits, payment timing, rights, required posts, revision count and date."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "screens/offer.png",
+      "observation": "The direct request names who makes the work and who pays before presenting reward choices. The tab bar stays visible."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "screens/permission.png",
+      "observation": "A signed-out visit to the inbox leads to role selection. The URL preserves the destination. No conversation appears."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "screens/loading.png",
+      "observation": "While the state request is held, the initial view displays the wordmark and a loading indicator with a status announcement."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "screens/error.png",
+      "observation": "The interrupted state request shows an alert and a Try again button. Activating it successfully restores the creator list."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "screens/empty.png",
+      "observation": "With demo disabled, the empty installation reports zero creators, invites a first registration and invents no results."
+    },
+    {
+      "viewport": "360x800",
+      "artifact": "screens/partial.png",
+      "observation": "A public member without an avatar or work samples gets an initial tile. A long identity and city name wrap within the screen."
+    }
+  ]
+}

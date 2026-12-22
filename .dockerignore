@@ -1,0 +1,27 @@
+# Start from a private build context. No developer workspace, member data or test captures.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!shared/**/*.ts
+!server/**/*.ts
+!web/index.html
+!web/src/**/*.ts
+!web/src/**/*.tsx
+!web/src/**/*.css
+!web/public/favicon.svg
+!web/public/media/*.webp
+web/src/test/**
+**/*.test.ts
+**/*.test.tsx
+**/.env*
+**/.git*
+**/node_modules
+**/*.log
+**/*.sqlite*
+**/*.key
+**/*.pem
+**/*.crt
+**/coverage
+**/test-results

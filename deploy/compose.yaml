@@ -1,0 +1,32 @@
+name: featfolk
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: featfolk:2.1.0
+    env_file:
+      - ${FEATFOLK_ENV_FILE:?Set the absolute path to the production environment file}
+    environment:
+      NODE_ENV: production
+      FEATFOLK_DEMO: '0'
+      PORT: '4173'
+      FEATFOLK_PROXY: container
+      FEATFOLK_DB: /var/data/featfolk/members.sqlite
+    ports:
+      - "127.0.0.1:4173:4173"
+    volumes:
+      - members:/var/data
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+    restart: unless-stopped
+volumes:
+  members:
+    name: featfolk-members

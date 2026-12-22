@@ -1,0 +1,476 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Snapshot, SocialBadge, SocialConnection, SocialDm, SocialOptions, SocialReview } from '../../../shared/contracts.ts'
+import type * as Checkout from '../lib/checkout.ts'
+import { leaveFor } from '../lib/checkout.ts'
+import { cafe, fail, mira, open, released, server, site, snapshot, tara } from './kit.test.util.tsx'
+
+vi.mock('../lib/checkout.ts', async real => ({ ...await real<typeof Checkout>(), leaveFor: vi.fn() }))
+
+const soon = (minutes = 10) => new Date(Date.now() + minutes * 60_000).toISOString()
+const practice: SocialOptions = { practice: true, instagram: true, youtube: true, dm: { handle: '@featfolk_practice', url: null } }
+const real: SocialOptions = { practice: false, instagram: true, youtube: true, dm: { handle: '@operator_inbox', url: 'https://ig.me/m/operator_inbox' } }
+const member = { ...mira, demo: false }
+const code = 'FEAT-7Q2M9X'
+const dm = (over: Partial<SocialDm> = {}): SocialDm => ({ kind: 'dm', id: 'try1', handle: '@mira.makes', code, expiresAt: soon(), received: false, ...over })
+const review = (over: Partial<SocialReview> = {}): SocialReview => ({
+  kind: 'review', id: 'try2', method: 'instagram', expiresAt: soon(),
+  choices: [{ provider: 'instagram', label: '@mira.makes', url: 'https://www.instagram.com/mira.makes/', audience: 1204 }], ...over,
+})
+const channels = review({
+  id: 'try3', method: 'youtube',
+  choices: [
+    { provider: 'youtube', label: 'Mira Makes', url: 'https://www.youtube.com/channel/UC1', audience: 300 },
+    { provider: 'youtube', label: 'Mira Daily', url: 'https://www.youtube.com/channel/UC2' },
+  ],
+})
+const linked = (over: Partial<SocialConnection> = {}): SocialConnection => ({
+  id: 'link1', provider: 'instagram', label: '@mira.makes', url: 'https://www.instagram.com/mira.makes/', audience: 1204, method: 'instagram', visible: false,
+  checkedAt: '2026-12-20T06:00:00.000Z', expiresAt: '2027-01-17T06:00:00.000Z', practice: false, ...over,
+})
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name })
+const live = (over: Partial<Snapshot> = {}) => released({ me: member, social: real, ...over })
+const kept = () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, location.href])
+const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 20)))
+
+beforeEach(() => vi.mocked(leaveFor).mockClear())
+afterEach(() => vi.restoreAllMocks())
+
+describe('choosing a platform', () => {
+  it('shows guests both platforms and lets them in as a practice member without losing their place', async () => {
+    const { user, at } = open('/connect', { social: practice })
+    await heading(/Instagram or YouTube/)
+    expect(server.sent('POST me/social/pending')).toEqual([])
+    await user.click(screen.getByRole('link', { name: 'YouTube' }))
+    await heading('Connect YouTube')
+    expect(screen.queryByRole('button', { name: /Continue with/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Join to connect' })).toHaveAttribute('href', '/join?next=%2Fconnect%3Fvia%3Dyoutube')
+    expect(screen.getByRole('link', { name: 'More practice accounts' })).toHaveAttribute('href', '/login?next=%2Fconnect%3Fvia%3Dyoutube')
+    server.on('POST auth/demo', () => snapshot({ me: mira, social: practice }))
+    await user.click(screen.getByRole('button', { name: /Tara Rao/ }))
+    expect(await screen.findByRole('button', { name: 'Continue with a practice channel' })).toBeInTheDocument()
+    expect(at()).toBe('/connect?via=youtube')
+    expect(server.sent('POST auth/demo')).toEqual([{ profileId: 'tara' }])
+  })
+  it('puts your own account first where that connects for real, and keeps practice apart', async () => {
+    const { user } = open('/connect?via=youtube', { social: { practice: false, instagram: false, youtube: true } })
+    expect(await screen.findByRole('heading', { name: 'Use your own Featfolk account' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Join to connect' })).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Or practise first' })).toBeInTheDocument()
+    expect(screen.getByText(/Practice accounts only connect made-up ones/)).toBeInTheDocument()
+    server.on('POST auth/demo', () => snapshot({ me: mira, social: practice }))
+    await user.click(screen.getByRole('button', { name: /Tara Rao/ }))
+    expect(await screen.findByRole('button', { name: 'Continue with a practice channel' })).toBeInTheDocument()
+  })
+  it('offers a brand practice account too', async () => {
+    open('/connect', { social: practice })
+    expect(await screen.findByRole('button', { name: /Loop Cafe/ })).toBeInTheDocument()
+  })
+  it('has no practice accounts on a real site', async () => {
+    open('/connect', { site, demoEnabled: false, social: real })
+    await heading(/Instagram or YouTube/)
+    expect(screen.queryByRole('button', { name: /Tara Rao/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Log in to connect' })).toHaveAttribute('href', '/login?next=%2Fconnect')
+  })
+  it('takes a private draft straight back after login, not through setup', async () => {
+    const draft = { ...cafe, demo: false, published: false, headline: '', city: '' }
+    const { at } = open('/brand/login?next=%2Fconnect%3Fvia%3Dinstagram', { me: draft, social: practice })
+    await heading('Connect Instagram')
+    expect(at()).toBe('/connect?via=instagram')
+  })
+  it('explains a site with nothing switched on, and keeps the manual check in reach', async () => {
+    const off = open('/connect', live({ social: { practice: false, instagram: false, youtube: false } }))
+    expect(await screen.findAllByText('Not available here yet')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'name and link check' })).toHaveAttribute('href', '/settings')
+    off.unmount()
+    open('/connect', { me: member })
+    expect(await screen.findByText(/isn’t switched on/)).toBeInTheDocument()
+    expect(server.sent('POST me/social/pending')).toHaveLength(1)
+  })
+  it('offers only the methods that work', async () => {
+    open('/connect?via=instagram', live({ social: { ...real, dm: undefined } }))
+    await heading('Connect Instagram')
+    expect(screen.getByRole('button', { name: 'Continue with Instagram login' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Continue with a DM' })).toBeNull()
+    expect(screen.getByText(/Messages aren’t available/)).toBeInTheDocument()
+  })
+})
+
+describe('connecting Instagram with a message', () => {
+  const start = async (state: Partial<Snapshot>) => {
+    const view = open('/connect?via=instagram', state)
+    await view.user.click(await screen.findByRole('link', { name: 'Continue with a DM' }))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'What’s your Instagram username?' })).toHaveFocus())
+    expect(screen.getByText('Step 1 of 2')).toBeInTheDocument()
+    return view
+  }
+  it('goes all the way in practice without opening Instagram', async () => {
+    const { user, at } = await start({ me: { ...cafe, demo: true }, social: practice })
+    await user.click(screen.getByRole('button', { name: 'Get my code' }))
+    await waitFor(() => expect(screen.getByLabelText('Username or profile link')).toHaveFocus())
+    expect(server.sent('POST me/social/dm')).toEqual([])
+    await user.type(screen.getByLabelText('Username or profile link'), 'https://www.instagram.com/Mira.Makes/')
+    server.on('POST me/social/dm', () => dm())
+    await user.click(screen.getByRole('button', { name: 'Get my code' }))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Send this code on Instagram' })).toHaveFocus())
+    expect(server.sent('POST me/social/dm')).toEqual([{ username: 'mira.makes' }])
+    expect(screen.getByText('Step 2 of 2')).toBeInTheDocument()
+    expect(screen.getByText(code)).toBeInTheDocument()
+    expect(at()).toBe('/connect?via=code')
+    expect(document.querySelector('main a[href*="instagram.com"], main a[href*="ig.me"]')).toBeNull()
+    server.on('POST me/social/practice', () => dm({ received: true }))
+    await user.click(screen.getByRole('button', { name: 'Send practice message' }))
+    expect(await screen.findByText(/practice message arrived/i)).toBeInTheDocument()
+    server.on('POST me/social/verify', () => review({ method: 'dm' }))
+    await user.click(screen.getByRole('button', { name: 'Verify code' }))
+    await heading('Is this the right account?')
+    expect(document.body).not.toHaveTextContent(code)
+    server.on('POST me/social/connect', () => ({ connections: [linked({ practice: true, method: 'dm' })] }))
+    await user.click(screen.getByRole('button', { name: 'Connect account' }))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Connected' })).toHaveFocus())
+    expect(screen.getByText(/private for now/)).toBeInTheDocument()
+    expect(server.sent('POST me/social/connect')).toEqual([{ id: 'try2', choice: 0, visible: false }])
+    expect(at()).toBe('/connect')
+    expect(kept()).not.toMatch(/mira\.makes|FEAT-|try[12]/)
+  })
+  it('asks for a sent message, then waits patiently for a slow one', async () => {
+    server.pending = dm()
+    const { user } = open('/connect', live())
+    await heading('Send this code on Instagram')
+    expect(screen.getByRole('link', { name: /Open @operator_inbox/ })).toHaveAttribute('href', real.dm!.url)
+    expect(screen.queryByRole('button', { name: 'Send practice message' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Verify code' }))
+    expect(screen.getByText('Send the message first, then tick this.')).toBeInTheDocument()
+    expect(server.sent('POST me/social/verify')).toEqual([])
+    server.on('POST me/social/verify', () => fail(409, 'DM_WAITING', 'raw'))
+    await user.click(screen.getByRole('checkbox', { name: /I’ve sent the code/ }))
+    await user.click(screen.getByRole('button', { name: 'Verify code' }))
+    expect(await screen.findByText(/haven’t seen your message yet/)).toBeInTheDocument()
+    expect(screen.getByText(code)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /I’ve sent the code/ })).toBeChecked()
+    expect(screen.queryByText('raw')).toBeNull()
+  })
+  it('copies the code, or says how when the browser refuses', async () => {
+    server.pending = dm()
+    const { user } = open('/connect?via=code', live())
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValueOnce()
+    await user.click(await screen.findByRole('button', { name: 'Copy code' }))
+    expect(write).toHaveBeenCalledWith(code)
+    expect(await screen.findByText('Copied')).toBeInTheDocument()
+    write.mockRejectedValueOnce(new Error('no'))
+    await user.click(screen.getByRole('button', { name: 'Copy code' }))
+    expect(await screen.findByText(/Select the text/)).toBeInTheDocument()
+  })
+  it('notices a message that arrived while they were on Instagram', async () => {
+    server.pending = dm()
+    open('/connect?via=code', live())
+    await heading('Send this code on Instagram')
+    server.pending = dm({ received: true })
+    fireEvent(window, new Event('focus'))
+    expect(await screen.findByText('We’ve got your message.')).toBeInTheDocument()
+  })
+  it('replaces a code that ran out, and keeps the username', async () => {
+    server.pending = dm()
+    const { user } = open('/connect?via=code', live())
+    await user.click(await screen.findByRole('checkbox', { name: /I’ve sent the code/ }))
+    server.on('POST me/social/verify', () => fail(410, 'SOCIAL_EXPIRED', 'raw'))
+    await user.click(screen.getByRole('button', { name: 'Verify code' }))
+    await heading('That code ran out')
+    expect(document.body).not.toHaveTextContent(code)
+    server.on('POST me/social/dm', () => dm({ id: 'try9', code: 'FEAT-NEW111' }))
+    await user.click(screen.getByRole('button', { name: 'Get a new code' }))
+    expect(await screen.findByText('FEAT-NEW111')).toBeInTheDocument()
+    expect(server.sent('POST me/social/dm')).toEqual([{ username: 'mira.makes' }])
+    expect(screen.getByRole('checkbox', { name: /I’ve sent the code/ })).not.toBeChecked()
+  })
+  it('asks the service before calling a code expired, in case this clock is wrong', async () => {
+    server.pending = dm({ expiresAt: soon(-3) })
+    open('/connect?via=code', live())
+    await heading('Send this code on Instagram')
+    expect(screen.getByText(code)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'That code ran out' })).toBeNull()
+  })
+  it('goes back to the username and over to login without losing what was typed', async () => {
+    const { user } = await start(live())
+    await user.type(screen.getByLabelText('Username or profile link'), '@mira.makes')
+    await user.click(screen.getByRole('link', { name: /Use Instagram login instead/ }))
+    await heading('Connect Instagram')
+    await user.click(screen.getByRole('link', { name: 'Continue with a DM' }))
+    expect(await screen.findByLabelText('Username or profile link')).toHaveValue('@mira.makes')
+    server.on('POST me/social/dm', () => dm())
+    await user.click(screen.getByRole('button', { name: 'Get my code' }))
+    await heading('Send this code on Instagram')
+    await user.click(screen.getByRole('link', { name: 'Back' }))
+    await heading('What’s your Instagram username?')
+    expect(screen.getByLabelText('Username or profile link')).toHaveValue('@mira.makes')
+  })
+  it('cancels an attempt', async () => {
+    server.pending = dm()
+    const { user } = open('/connect?via=code', live())
+    server.on('POST me/social/cancel', () => ({}))
+    await user.click(await screen.findByRole('button', { name: 'Cancel this check' }))
+    await heading('Connect Instagram')
+    expect(server.sent('POST me/social/cancel')).toEqual([{ id: 'try1' }])
+  })
+})
+
+describe('logging in with a provider', () => {
+  it('answers whether Instagram login is safe, then continues from there', async () => {
+    const { user } = open('/connect?via=instagram', live())
+    await user.click(await screen.findByRole('button', { name: 'Is this safe?' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Is Instagram login safe?' }))
+    expect(sheet.getByText(/can’t post, message or change anything/)).toBeInTheDocument()
+    expect(sheet.queryByText(/approved by|Verified by/i)).toBeNull()
+    const url = 'https://www.instagram.com/oauth/authorize?client_id=1&state=secret'
+    server.on('POST me/social/login', () => ({ url }))
+    await user.click(sheet.getByRole('button', { name: 'Continue with Instagram login' }))
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledWith(url))
+    expect(server.sent('POST me/social/login')).toEqual([{ provider: 'instagram' }])
+    expect(kept()).not.toContain('secret')
+    expect(document.body.innerHTML).not.toContain('secret')
+  })
+  it.each(['https://accounts.google.com.evil.example/o/oauth2/v2/auth', 'https://www.instagram.com/oauth/authorize'])('refuses to follow %s for Google', async url => {
+    const { user } = open('/connect?via=youtube', live())
+    server.on('POST me/social/login', () => ({ url }))
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/don’t recognise/)
+    expect(leaveFor).not.toHaveBeenCalled()
+  })
+  it('never leaves in practice, even if told to', async () => {
+    const { user } = open('/connect?via=youtube', { me: mira, social: practice })
+    server.on('POST me/social/login', () => ({ url: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' }))
+    await user.click(await screen.findByRole('button', { name: 'Continue with a practice channel' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(leaveFor).not.toHaveBeenCalled()
+  })
+  it('stays put if they left before the address arrived', async () => {
+    const { user } = open('/connect?via=youtube', live())
+    let release = () => {}
+    server.on('POST me/social/login', () => new Promise(resolve => { release = () => resolve({ url: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' }) }))
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    await user.click(screen.getByRole('link', { name: 'Back' }))
+    await heading(/Instagram or YouTube/)
+    release()
+    await settle()
+    expect(leaveFor).not.toHaveBeenCalled()
+  })
+  it('names what YouTube access covers and links Google’s own controls', async () => {
+    open('/connect?via=youtube', live())
+    await heading('Connect YouTube')
+    expect(screen.getByText(/YouTube API Services/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /YouTube Terms of Service/ })).toHaveAttribute('href', 'https://www.youtube.com/t/terms')
+    expect(screen.getByRole('link', { name: /Google Privacy Policy/ })).toHaveAttribute('href', 'https://policies.google.com/privacy')
+    expect(screen.getByRole('link', { name: /Google account permissions/ })).toHaveAttribute('href', 'https://myaccount.google.com/permissions')
+  })
+  it('has them pick a channel, then review it separately', async () => {
+    const { user } = open('/connect?via=youtube', { me: mira, social: practice })
+    server.on('POST me/social/login', () => channels)
+    await user.click(await screen.findByRole('button', { name: 'Continue with a practice channel' }))
+    await heading('Which channel?')
+    await user.click(screen.getByRole('button', { name: 'Review this channel' }))
+    expect(screen.getByText('Pick a channel.')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Mira Daily/ }))
+    await user.click(screen.getByRole('button', { name: 'Review this channel' }))
+    await heading('Is this the right account?')
+    expect(screen.getByText('Mira Daily')).toBeInTheDocument()
+    expect(screen.queryByText('Mira Makes')).toBeNull()
+    await user.click(screen.getByRole('link', { name: 'Back' }))
+    expect(await screen.findByRole('radio', { name: /Mira Daily/ })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Review this channel' }))
+    const show = await screen.findByRole('checkbox', { name: /Show on my public profile/ })
+    expect(show).not.toBeChecked()
+    await user.click(show)
+    server.on('POST me/social/connect', () => ({ connections: [linked({ provider: 'youtube', label: 'Mira Daily', visible: true, practice: true })] }))
+    await user.click(screen.getByRole('button', { name: 'Connect account' }))
+    await heading('Connected')
+    expect(server.sent('POST me/social/connect')).toEqual([{ id: 'try3', choice: 1, visible: true }])
+  })
+  it('keeps the review on screen when the account belongs to someone else', async () => {
+    server.pending = review()
+    const { user } = open('/connect?result=review', live())
+    server.on('POST me/social/connect', () => fail(409, 'SOCIAL_CONFLICT', 'raw'))
+    await user.click(await screen.findByRole('button', { name: 'Connect account' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/already connected/)
+    expect(screen.getByRole('button', { name: 'Connect account' })).toBeEnabled()
+  })
+})
+
+describe('coming back from a provider', () => {
+  it('shows a review only because the service confirms it, and cleans the address', async () => {
+    server.pending = review()
+    const { at } = open('/connect?result=review', live())
+    await heading('Is this the right account?')
+    expect(screen.getByText('@mira.makes')).toBeInTheDocument()
+    expect(screen.getByText(/1,204 followers/)).toBeInTheDocument()
+    expect(at()).toBe('/connect?via=review')
+  })
+  it('never treats the address as proof', async () => {
+    const { at } = open('/connect?result=review', live())
+    expect(await screen.findByText(/couldn’t find that check/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Connect account' })).toBeNull()
+    expect(at()).toBe('/connect')
+  })
+  it.each([
+    ['cancelled', /stopped before finishing/], ['expired', /ran out of time/], ['empty', /didn’t find an account/], ['conflict', /already connected/], ['unavailable', /didn’t answer/],
+  ])('explains %s', async (result, words) => {
+    const { at } = open(`/connect?result=${result}`, live())
+    expect(await screen.findByText(words)).toBeInTheDocument()
+    expect(at()).toBe('/connect')
+  })
+  it('ignores a made-up result', async () => {
+    const { at } = open('/connect?result=%3Cb%3Ewon', { social: real, site, demoEnabled: false })
+    await heading(/Instagram or YouTube/)
+    await waitFor(() => expect(at()).toBe('/connect'))
+    expect(document.body).not.toHaveTextContent('won')
+  })
+  it('lets them try again when the check for unfinished work fails', async () => {
+    server.on('POST me/social/pending', () => fail(500, 'X', 'Busy.'))
+    const { user } = open('/connect', live())
+    expect(await screen.findByText(/couldn’t look for an unfinished check/)).toBeInTheDocument()
+    server.handlers.clear()
+    server.pending = dm()
+    await user.click(screen.getByRole('button', { name: 'Look again' }))
+    await heading('Send this code on Instagram')
+  })
+  it('keeps an unfinished check in reach from the first screen', async () => {
+    server.pending = channels
+    const { user } = open('/connect', live())
+    await heading('Which channel?')
+    await user.click(screen.getByRole('link', { name: 'Back' }))
+    await heading('Connect YouTube')
+    await user.click(screen.getByRole('link', { name: 'Back' }))
+    expect(await screen.findByText('You have an unfinished YouTube check.')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Carry on' }))
+    await heading('Which channel?')
+  })
+  it('starts over when a review runs out at the last moment', async () => {
+    server.pending = review()
+    const { user } = open('/connect?via=review', live())
+    server.on('POST me/social/connect', () => fail(409, 'SOCIAL_EXPIRED', 'raw'))
+    await user.click(await screen.findByRole('button', { name: 'Connect account' }))
+    await heading('That check ran out')
+    expect(document.body).not.toHaveTextContent('@mira.makes')
+    await user.click(screen.getByRole('link', { name: 'Start again' }))
+    await heading('Connect Instagram')
+  })
+  it('says a check is over once the service agrees', async () => {
+    server.pending = dm()
+    open('/connect?via=code', live())
+    await heading('Send this code on Instagram')
+    server.pending = null
+    fireEvent(window, new Event('focus'))
+    await heading('That code ran out')
+  })
+  it('asks a signed-out visitor to log in, whatever step the address names', async () => {
+    const a = open('/connect?via=code', { social: practice })
+    await heading('Connect Instagram')
+    expect(screen.getByRole('link', { name: 'Log in to connect' })).toHaveAttribute('href', '/login?next=%2Fconnect%3Fvia%3Ddm')
+    a.unmount()
+    open('/connect?via=review', { social: practice })
+    await heading(/Instagram or YouTube/)
+    expect(server.sent('POST me/social/pending')).toEqual([])
+  })
+  it('waits for new terms before asking about a check', async () => {
+    open('/connect', live({ termsAccepted: false }))
+    await screen.findByRole('dialog', { name: 'Our terms have changed' })
+    expect(server.sent('POST me/social/pending')).toEqual([])
+  })
+  it('drops a code when someone else signs in from another tab', async () => {
+    server.pending = dm()
+    open('/connect?via=code', live())
+    await screen.findByText(code)
+    server.pending = null
+    server.state = snapshot(live({ me: { ...tara, demo: false } }))
+    fireEvent(window, new Event('focus'))
+    await waitFor(() => expect(document.body).not.toHaveTextContent(code))
+    await heading('What’s your Instagram username?')
+    expect(screen.getByLabelText('Username or profile link')).toHaveValue('')
+  })
+})
+
+describe('looking after a connection', () => {
+  it('changes who sees it, and asks before disconnecting', async () => {
+    const { user } = open('/settings', live({ connections: [linked()] }))
+    const box = within((await screen.findByRole('heading', { level: 2, name: 'Social accounts' })).closest('section')!)
+    server.on<{ visible: boolean }>('POST me/social/visibility', ({ visible }) => ({ connections: [linked({ visible })] }))
+    const show = box.getByRole('checkbox', { name: /Show @mira\.makes on my profile/ })
+    expect(show).not.toBeChecked()
+    await user.click(show)
+    await waitFor(() => expect(show).toBeChecked())
+    expect(server.sent('POST me/social/visibility')).toEqual([{ id: 'link1', visible: true }])
+    await user.click(box.getByRole('button', { name: 'Disconnect @mira.makes' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Disconnect @mira.makes?' }))
+    expect(dialog.getByText(/Apps and websites/)).toBeInTheDocument()
+    server.on('POST me/social/disconnect', () => fail(500, 'X', 'Try later.'))
+    await user.click(dialog.getByRole('button', { name: 'Disconnect' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Try later.')
+    server.on('POST me/social/disconnect', () => ({ connections: [] }))
+    await user.click(dialog.getByRole('button', { name: 'Disconnect' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(server.sent('POST me/social/disconnect')).toEqual([{ id: 'link1' }, { id: 'link1' }])
+    expect(box.getByRole('link', { name: 'Connect an account' })).toHaveAttribute('href', '/connect')
+  })
+  it('asks them to disconnect before replacing an account', async () => {
+    open('/connect?via=youtube', live({ connections: [linked({ provider: 'youtube', label: 'Mira Makes', url: 'https://www.youtube.com/channel/UC1', method: 'youtube' })] }))
+    await heading('Connect YouTube')
+    expect(screen.getByText(/disconnect it first/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull()
+  })
+  it('is one tap away in the workspace until something is connected', async () => {
+    const none = open('/workspace', { me: cafe, social: practice })
+    expect(await screen.findByRole('link', { name: 'Connect an account' })).toHaveAttribute('href', '/connect')
+    none.unmount()
+    open('/workspace', { me: cafe, social: practice, connections: [linked()] })
+    expect(await screen.findByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/connect')
+    expect(screen.queryByRole('link', { name: 'Connect an account' })).toBeNull()
+  })
+  it('is in the footer, the menu and the help page only where it exists', async () => {
+    const on = open('/how-it-works', { social: practice })
+    expect(await screen.findByRole('heading', { name: 'Linked social accounts' })).toBeInTheDocument()
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Connect accounts' })).toHaveAttribute('href', '/connect')
+    await on.user.click(screen.getByRole('button', { name: 'Open menu' }))
+    expect(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', { name: 'Connect accounts' })).toBeInTheDocument()
+    on.unmount()
+    open('/how-it-works')
+    await heading('How offers work')
+    expect(screen.queryByRole('link', { name: 'Connect accounts' })).toBeNull()
+  })
+})
+
+describe('public badges', () => {
+  const badge = (over: Partial<SocialBadge> = {}): SocialBadge => ({
+    provider: 'instagram', label: '@tara', url: 'https://www.instagram.com/tara/', audience: 9100, checkedAt: '2026-12-20T06:00:00.000Z', expiresAt: '2027-01-17T06:00:00.000Z', practice: false, ...over,
+  })
+  it('names the account, the date and what it doesn’t prove', async () => {
+    open('/p/tara', { profiles: [{ ...tara, socials: [badge()] }], social: real, site, demoEnabled: false })
+    const list = within(await screen.findByRole('list', { name: 'Linked social accounts' }))
+    expect(list.getByText('@tara')).toBeInTheDocument()
+    expect(list.getByText(/20 Dec 2026/)).toHaveTextContent(/9,100 followers/)
+    expect(list.getByText(/isn’t proof of identity/)).toBeInTheDocument()
+    expect(list.getByRole('link', { name: /Open on Instagram/ })).toHaveAttribute('href', 'https://www.instagram.com/tara/')
+  })
+  it('marks practice accounts, never links them out, and hides them on a real site', async () => {
+    const people = [{ ...tara, socials: [badge({ practice: true })] }]
+    const local = open('/p/tara', { profiles: people, social: practice })
+    const list = within(await screen.findByRole('list', { name: 'Linked social accounts' }))
+    expect(list.getByText('Practice')).toBeInTheDocument()
+    expect(list.queryByRole('link')).toBeNull()
+    local.unmount()
+    open('/p/tara', { profiles: people, social: real, site, demoEnabled: false })
+    await heading('Tara Rao')
+    expect(screen.queryByRole('list', { name: 'Linked social accounts' })).toBeNull()
+  })
+})
+
+describe('notices', () => {
+  it('covers linked accounts in the terms and privacy notice', async () => {
+    const terms = open('/terms', { site, demoEnabled: false, social: real })
+    expect(await screen.findByRole('link', { name: /YouTube Terms of Service/ })).toHaveAttribute('href', 'https://www.youtube.com/t/terms')
+    terms.unmount()
+    open('/privacy', { site, demoEnabled: false, social: real })
+    expect(await screen.findByText(/YouTube API Services/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Google Privacy Policy/ })).toHaveAttribute('href', 'https://policies.google.com/privacy')
+    expect(screen.getByRole('link', { name: /Google account permissions/ })).toBeInTheDocument()
+  })
+})

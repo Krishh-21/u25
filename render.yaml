@@ -1,0 +1,42 @@
+# Optional, manual deployment only. Read docs/engineering/deploy.md first.
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: featfolk
+    runtime: docker
+    region: singapore
+    plan: standard
+    numInstances: 1
+    autoDeployTrigger: 'off'
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /readyz
+    disk:
+      name: featfolk-members
+      mountPath: /var/data
+      sizeGB: 10
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FEATFOLK_PROXY
+        value: render
+      - key: FEATFOLK_DEMO
+        value: '0'
+      - key: FEATFOLK_DB
+        value: /var/data/featfolk/members.sqlite
+      - key: FEATFOLK_PAYMENTS
+        value: 'off'
+      - key: PUBLIC_ORIGIN
+        sync: false
+      - key: FEATFOLK_OPERATOR
+        sync: false
+      - key: FEATFOLK_SUPPORT_EMAIL
+        sync: false
+      - key: FEATFOLK_MAIL_FROM
+        sync: false
+      - key: FEATFOLK_MAIL_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: FEATFOLK_INITIALIZE
+        sync: false
