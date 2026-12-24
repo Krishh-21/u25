@@ -9,6 +9,7 @@ import { Crate } from '../components/crate.tsx'
 import { DealSheet } from '../components/terms.tsx'
 import { useTitle } from '../components/layout.tsx'
 import { BriefRow, Pic } from '../components/people.tsx'
+import { Tickets } from '../components/tickets.tsx'
 import { TurnButton, TurnLine, useTurns } from '../components/turns.tsx'
 import { Choice } from '../components/ui.tsx'
 import { filterProfiles, isOpen } from '../lib/discover.ts'
@@ -188,9 +189,10 @@ export function Landing() {
       )}
       <Exchange />
       {!me && (
-        <section className="doors-strip" aria-label="Join Featfolk">
-          <Link to="/creator/signup" className="door creator"><img src="/media/kai.webp" alt="" loading="lazy" /><span>I make things</span><small>Join as a creator</small></Link>
-          <Link to="/brand/signup" className="door brand"><img src="/media/tote.webp" alt="" loading="lazy" /><span>I need things made</span><small>Join as a brand</small></Link>
+        <section className="join" aria-labelledby="join-title">
+          <h2 id="join-title">Which side of the <i>feat.</i> are you?</h2>
+          <Tickets level={3} />
+          <p>Already a member? <Link to="/login">Log in to your account</Link></p>
         </section>
       )}
     </div>

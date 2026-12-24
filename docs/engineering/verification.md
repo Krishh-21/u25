@@ -11,8 +11,8 @@ Checked locally on 23 December 2026.
 | Check | Observed result |
 | --- | --- |
 | Build, types, lint, formatting, release rehearsal, directory test | Passed. |
-| Vitest and V8 coverage | **952 passed** in 70 files. 96.29% statements, 93.25% branches, 96.04% functions, 97.67% lines. |
-| Browser journeys | **45 passed** in each of Chromium, Firefox and WebKit. The WebKit test browser on Windows draws the record crate without perspective, so its depth is unchecked in Safari. After the crate was enlarged, only the four landing-page journeys were run again, and passed in all three. |
+| Vitest and V8 coverage | **953 passed** in 70 files. 96.29% statements, 93.25% branches, 96.04% functions, 97.67% lines. |
+| Browser journeys | **45 passed** in each of Chromium, Firefox and WebKit. The WebKit test browser on Windows draws the record crate without perspective, so its depth is unchecked in Safari. All were run again after the join tickets were added. One WebKit journey about cancelled sign-in failed on a busy computer in that run, and was then repeated alone. |
 | The six fixes | [The journeys](../../tests/e2e/polish.spec.ts) cover leaving, logging out and Escape with text typed, buttons in reach at 390 CSS pixels, setup through to the first steps, the order of a brief, and keyboard focus on four pages. |
 
 Time until the largest photo, at 1.6 Mbps, 150 ms delay and a processor slowed four times:

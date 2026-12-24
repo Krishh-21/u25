@@ -8,6 +8,8 @@ The front page has a crate of up to eight portfolio pieces, with a different cra
 
 The front page shows five example offers in turn, about five seconds each and longer after someone picks one. A button stops them. They also wait while the example is being read or is off screen, and never move on their own for visitors who prefer reduced motion.
 
+Visitors who are not logged in end the front page with two tickets, one for creators and one for brands. The Join and Log in pages use the same two and keep the page the visitor was heading for.
+
 ## Move around as a member
 
 Both roles share seven sections: **Home**, **Discover**, **Casting calls**, **Bookings**, **Messages**, **Wallet** and **Profile**. A side menu holds them on wide screens. Phones and tablets show the first five as tabs and keep Wallet and Profile in the menu.

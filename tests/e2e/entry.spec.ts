@@ -31,7 +31,10 @@ test('browse, filter by language, open a portfolio via keyboard, and request a c
   await expect(firstWork).toBeFocused()
   await page.getByRole('link', { name: 'Pitch Tara' }).click()
   await expect(page).toHaveURL(/\/join\?next=/)
-  await page.getByRole('link', { name: /I’m a creator/ }).click()
+  await page
+    .locator('.ticket')
+    .filter({ hasText: 'I’m a creator' })
+    .click({ position: { x: 30, y: 40 } })
   await expect(page).toHaveURL(/\/creator\/signup\?next=/)
   await page.goto('/creators')
   await field(page, 'Language').selectOption('Konkani')

@@ -57,10 +57,17 @@ describe('two doors', () => {
     const { user, at } = open('/p/tara')
     await user.click(await screen.findByRole('link', { name: 'Pitch Tara' }))
     expect(at()).toBe('/join?next=%2Fpropose%2Ftara')
-    await user.click(await screen.findByRole('link', { name: /I’m a creator/ }))
+    await user.click(await screen.findByRole('link', { name: 'Join as a creator' }))
     expect(at()).toBe('/creator/signup?next=%2Fpropose%2Ftara')
     await user.click(screen.getByRole('link', { name: /Log in/, description: 'Creator login' }))
     expect(at()).toBe('/creator/login?next=%2Fpropose%2Ftara')
+  })
+  it('offers both sides on the front page, with somewhere to log in', async () => {
+    open('/')
+    const join = within(await screen.findByRole('region', { name: 'Which side of the feat. are you?' }))
+    expect(join.getByRole('link', { name: 'Join as a creator' })).toHaveAttribute('href', '/creator/signup')
+    expect(join.getByRole('link', { name: 'Join as a brand' })).toHaveAttribute('href', '/brand/signup')
+    expect(join.getByRole('link', { name: 'Log in to your account' })).toHaveAttribute('href', '/login')
   })
   it('logs in with the route’s role and returns', async () => {
     const { user, at } = open('/brand/login?next=/p/tara')

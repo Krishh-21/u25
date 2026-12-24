@@ -379,4 +379,5 @@ web/src/test/unsaved.test.tsx
 web/src/test/turns.test.tsx
 web/src/test/crate.test.tsx
 web/src/components/crate.tsx
+web/src/components/tickets.tsx
 web/src/components/turns.tsx

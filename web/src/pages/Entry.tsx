@@ -5,6 +5,7 @@ import type { Role } from '../../../shared/contracts.ts'
 import { useTitle } from '../components/layout.tsx'
 import { Face } from '../components/people.tsx'
 import { VerifiedSignup } from '../components/signup.tsx'
+import { Tickets } from '../components/tickets.tsx'
 import { Button, Form, Text } from '../components/ui.tsx'
 import { profileProblems } from '../lib/discover.ts'
 import { emailProblem, passwordProblem, place, safeNext, withNext } from '../lib/format.ts'
@@ -28,14 +29,7 @@ export function Doors({ login = false }: { login?: boolean }) {
   return (
     <div className="doors">
       <h1>{login ? 'Welcome back. Which side are you on?' : 'Which side are you on?'}</h1>
-      <div className="doors-strip">
-        <Link to={withNext(`/creator/${page}`, next)} className="door creator">
-          <img src="/media/kai.webp" alt="" /><span>I’m a creator</span><small>Show work, pitch, collaborate</small>
-        </Link>
-        <Link to={withNext(`/brand/${page}`, next)} className="door brand">
-          <img src="/media/tote.webp" alt="" /><span>I’m a brand</span><small>Find people, post briefs</small>
-        </Link>
-      </div>
+      <Tickets page={page} next={next} level={2} />
       <p>
         {login ? 'New here?' : 'Already a member?'}{' '}
         <Link to={withNext(login ? '/join' : '/login', next)}>{login ? 'Create an account' : 'Log in to your account'}</Link>

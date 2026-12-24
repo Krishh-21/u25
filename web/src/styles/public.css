@@ -142,16 +142,29 @@
 @media (prefers-reduced-motion: no-preference) { .sheets .on { animation: rise 0.35s var(--ease); } }
 .exchange-sheet a:hover { color: var(--rani-lit); }
 
-.doors-strip { display: grid; grid-template-columns: 1fr 1fr; }
-.landing > .doors-strip { margin-top: 0; }
-.door { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: clamp(380px, 46vw, 660px); padding: clamp(20px, 3vw, 44px) var(--gut); overflow: hidden; text-decoration: none; }
-.door, .door:hover { color: white; }
-.door img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; transition: transform 0.6s var(--ease); }
-.door::before { content: ''; position: absolute; inset: 35% 0 0; z-index: 1; background: linear-gradient(transparent, rgb(28 16 24 / 0.86)); }
-.door span { position: relative; z-index: 1; font: 800 clamp(2.25rem, 5.4vw, 5rem)/0.92 var(--display); font-stretch: 75%; letter-spacing: -0.012em; }
-.door small { position: relative; z-index: 1; margin-top: 12px; font-size: 1.0625rem; text-decoration: underline; text-underline-offset: 0.25em; }
-.door:focus-visible { outline: 5px solid var(--rani); outline-offset: -8px; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) { .door:hover img { transform: scale(1.03); } }
+.join { padding: 0 var(--gut) clamp(72px, 8vw, 120px); }
+.join h2 { margin-bottom: clamp(22px, 3vw, 40px); font-size: clamp(2.25rem, 4.4vw, 4rem); }
+.join h2 i { font-style: normal; color: var(--rani); }
+.join > p { margin-top: 22px; }
+/* An admission ticket for each side, torn between photo and words. The photos are small files, so they stay near their real size. */
+.tickets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: clamp(16px, 2vw, 28px); }
+.ticket {
+  --tear: 40%; position: relative; display: grid; grid-template-columns: var(--tear) minmax(0, 1fr); min-height: clamp(300px, 23vw, 420px); background: var(--rani); color: white;
+  mask: radial-gradient(circle at var(--tear) 0, transparent 13px, black 14px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at var(--tear) 100%, transparent 13px, black 14px) 0 100% / 100% 51% no-repeat;
+}
+.ticket.for-brand { background: var(--ink); }
+.ticket > img { contain: size; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.ticket.for-creator > img { object-position: 42% 20%; }
+.ticket > div { display: flex; flex-direction: column; align-items: flex-start; padding: clamp(24px, 2.6vw, 40px); border-left: 3px dotted rgb(255 255 255 / 0.65); }
+.ticket :is(h2, h3) { font-size: clamp(2.25rem, 3.6vw, 4rem); line-height: 0.95; letter-spacing: -0.012em; }
+.ticket ul { display: grid; gap: 8px; margin: 18px 0 26px; font-size: clamp(1.0625rem, 1.3vw, 1.5rem); line-height: 1.35; }
+.ticket .btn { margin-top: auto; background: white; color: var(--ink); }
+/* A press anywhere on the ticket counts. The button must not move, or its reach would shrink to itself halfway through. */
+.ticket .btn::after { content: ''; position: absolute; inset: 0; }
+.ticket .btn:active { transform: none; }
+.ticket .btn svg { transition: transform 0.25s var(--ease); }
+.ticket:hover .btn svg { transform: translateX(4px); }
+.ticket .btn:focus-visible { outline-color: white; border-radius: 99px; }
 
 /* Directory */
 .filters { display: grid; gap: 16px; }
@@ -275,7 +288,7 @@
 /* Entry */
 .doors { display: grid; gap: 24px; padding: 16px 0 72px; }
 .doors h1, .doors > p { padding: 0 var(--gut); }
-.doors .door { min-height: max(320px, calc(100dvh - 290px)); }
+.doors .tickets { padding: 0 var(--gut); }
 /* Columns may shrink below their longest word, such as an operator’s email address, which then wraps. */
 .entry { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); min-height: calc(100dvh - var(--head)); }
 .entry-art { position: sticky; top: var(--head); height: calc(100dvh - var(--head)); }
@@ -330,7 +343,6 @@
   .lineup li small { margin: 0 0 0 auto; padding-left: 10px; font-size: 0.875rem; }
   .lineup li.on a:not(:hover) { color: inherit; }
   .exchange { grid-template-columns: minmax(0, 1fr); }
-  .door { min-height: 64vw; }
   .filter-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; }
   .filter-row .fee, .filter-pills { grid-column: span 2; }
   .tiles { grid-template-columns: 1fr 1fr; }
@@ -384,8 +396,11 @@
   .crate-now .btn { padding-inline: 14px; }
 }
 @media (max-width: 480px) {
-  .doors-strip { grid-template-columns: 1fr; }
-  .door { min-height: 68vw; }
+  .ticket {
+    --tear: 170px; grid-template: var(--tear) auto / minmax(0, 1fr); min-height: 0;
+    mask: radial-gradient(circle at 0 var(--tear), transparent 11px, black 12px) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% var(--tear), transparent 11px, black 12px) 100% 0 / 51% 100% no-repeat;
+  }
+  .ticket > div { border-left: 0; border-top: 3px dotted rgb(255 255 255 / 0.65); }
   .about dl > div, .facts > div { grid-template-columns: 100px minmax(0, 1fr); }
 }
 /* Portrait tablets: keep the stacked hero, with its actions, on one screen. */
